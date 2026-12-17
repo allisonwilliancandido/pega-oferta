@@ -1,0 +1,93 @@
+###############################################################################
+# pega-oferta — stack do Docker Swarm, atras do Traefik (rede network_public).
+# O docker-compose.yml desta pasta e o de uso local.
+#
+# .env (so no servidor, nesta pasta):
+#   PEGA_DOMINIO=ofertas.exemplo.com.br
+#   PEGA_SEGREDO_INTERNO=<openssl rand -hex 32>
+#
+# Publicar (o Swarm nao faz build nem le o .env sozinho):
+#   docker build -f Dockerfile.prod -t pega-oferta:latest .
+#   docker build -t pega-oferta-whatsapp:latest servicos/whatsapp
+#   set -a; . ./.env; set +a
+#   docker stack deploy --resolve-image never -c docker-compose.prod.yml pega-oferta
+# Depois de um novo build, force a troca:
+#   docker service update --force pega-oferta_pega-web   (idem coletor e whatsapp)
+#
+# SQLite e sessao do WhatsApp: sempre 1 replica por servico.
+###############################################################################
+
+x-padrao: &padrao
+    replicas: 1
+    restart_policy:
+        condition: any
+        delay: 5s
+    update_config:
+        order: stop-first
+
+services:
+    pega-web:
+        image: pega-oferta:latest
+        environment:
+            TZ: America/Sao_Paulo
+            NEXT_PUBLIC_APP_URL: https://${PEGA_DOMINIO:?Defina PEGA_DOMINIO}
+            # "pega-web" e o nome usado pelo coletor e pelo WhatsApp na rede interna.
+            PEGA_HOSTS_PERMITIDOS: pega-web
+            PEGA_SEGREDO_INTERNO: ${PEGA_SEGREDO_INTERNO:?Defina PEGA_SEGREDO_INTERNO}
+            WHATSAPP_URL: http://pega-whatsapp:4320
+        volumes:
+            - pega-dados:/app/dados
+        networks:
+            - interna
+            - network_public
+        healthcheck:
+            test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(()=>process.exit(0),()=>process.exit(1))"]
+            interval: 30s
+            timeout: 10s
+            retries: 3
+            start_period: 60s
+        deploy:
+            <<: *padrao
+            labels:
+                - "traefik.enable=true"
+                - "traefik.swarm.network=network_public"
+                - "traefik.http.routers.pega-oferta.rule=Host(`${PEGA_DOMINIO}`)"
+                - "traefik.http.routers.pega-oferta.entrypoints=websecure"
+                - "traefik.http.routers.pega-oferta.tls=true"
+                - "traefik.http.routers.pega-oferta.tls.certresolver=letsencryptresolver"
+                - "traefik.http.services.pega-oferta.loadbalancer.server.port=3000"
+
+    pega-coletor:
+        image: pega-oferta:latest
+        command: ["node", "scripts/coletor.mjs"]
+        environment:
+            TZ: America/Sao_Paulo
+            APP_URL: http://pega-web:3000
+            PEGA_SEGREDO_INTERNO: ${PEGA_SEGREDO_INTERNO}
+        networks:
+            - interna
+        deploy: *padrao
+
+    pega-whatsapp:
+        image: pega-oferta-whatsapp:latest
+        environment:
+            TZ: America/Sao_Paulo
+            WHATSAPP_HOST: 0.0.0.0
+            APP_URL: http://pega-web:3000
+            PEGA_DADOS_DIR: /app/sessoes
+            PEGA_SEGREDO_INTERNO: ${PEGA_SEGREDO_INTERNO}
+        volumes:
+            - pega-sessoes:/app/sessoes
+        networks:
+            - interna
+        deploy: *padrao
+
+volumes:
+    pega-dados:
+    pega-sessoes:
+
+networks:
+    interna:
+        driver: overlay
+    network_public:
+        external: true

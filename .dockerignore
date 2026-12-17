@@ -1,0 +1,10 @@
+.git
+.next
+**/node_modules
+dados
+.env
+.env.*
+**/.sessao*
+**/.instancias.json
+**/.espelho.json
+*.log
