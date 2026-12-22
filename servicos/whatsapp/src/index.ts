@@ -23,10 +23,12 @@ import fsSync from "node:fs";
 import makeWASocket, {
   Browsers,
   DisconnectReason,
+  downloadMediaMessage,
   fetchLatestBaileysVersion,
   isJidGroup,
   S_WHATSAPP_NET,
   useMultiFileAuthState,
+  type WAMessage,
   type WASocket,
 } from "@whiskeysockets/baileys";
 import pino from "pino";
@@ -136,6 +138,8 @@ interface MsgCache {
   jid: string;
   texto: string;
   timestampMs: number;
+  /** Mensagem com foto: guardada para baixar a foto so se ela virar oferta. */
+  comFoto?: { msg: WAMessage; instanciaId: string };
 }
 
 const logger = pino({ level: "silent" });
@@ -269,6 +273,26 @@ function detectarLojaRapida(texto: string): string {
   return "";
 }
 
+/** Foto da mensagem do grupo, em base64. "" se nao tiver ou nao der para baixar (midia expirada). */
+async function baixarFotoDaMensagem(item: MsgCache): Promise<string> {
+  if (!item.comFoto) return "";
+  try {
+    const sock = instancias.get(item.comFoto.instanciaId)?.sock;
+    const buf = await Promise.race([
+      downloadMediaMessage(
+        item.comFoto.msg,
+        "buffer",
+        {},
+        sock ? { logger, reuploadRequest: sock.updateMediaMessage } : undefined
+      ),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 20_000)),
+    ]);
+    return buf && buf.length > 0 && buf.length <= 5 * 1024 * 1024 ? buf.toString("base64") : "";
+  } catch {
+    return "";
+  }
+}
+
 async function processarMensagemGrupoEspelhado(item: MsgCache) {
   if (processadosIds.has(item.id)) return;
   lembrarId(processadosIds, item.id);
@@ -298,6 +322,8 @@ async function processarMensagemGrupoEspelhado(item: MsgCache) {
     /\b[A-Z]{3,}[0-9]{1,}[A-Z0-9]*\b/.test(texto);
 
   if (temLink) {
+    // O painel so usa esta foto se a pagina do produto nao der a dela (Mercado Livre barra o servidor)
+    const imagemBase64 = await baixarFotoDaMensagem(item);
     await fetch(`${APP_URL}/api/v1/ofertas`, {
       method: "POST",
       headers: CABECALHOS_PAINEL,
@@ -306,6 +332,7 @@ async function processarMensagemGrupoEspelhado(item: MsgCache) {
         disparar: false,
         origem_label: origemLabel,
         criado_em: criadoEm,
+        ...(imagemBase64 ? { imagem_base64: imagemBase64 } : {}),
       }),
     }).catch(() => {});
   }
@@ -682,6 +709,7 @@ async function conectarInstancia(id = "principal", nome?: string) {
           jid,
           texto,
           timestampMs: extrairTimestampMs(msg.messageTimestamp),
+          ...(msg.message?.imageMessage ? { comFoto: { msg, instanciaId: inst.id } } : {}),
         };
         guardarNoHistorico(item);
         if (gruposEspelhados.has(jid)) {
@@ -722,6 +750,7 @@ async function conectarInstancia(id = "principal", nome?: string) {
           jid,
           texto,
           timestampMs: extrairTimestampMs(msg.messageTimestamp),
+          ...(msg.message?.imageMessage ? { comFoto: { msg, instanciaId: inst.id } } : {}),
         };
         guardarNoHistorico(item);
         if (gruposEspelhados.has(jid)) {

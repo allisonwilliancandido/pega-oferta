@@ -1,3 +1,4 @@
+import { fotoParaWhatsapp } from "@/lib/fotos-locais";
 import { NextResponse } from "next/server";
 import { autenticarApiV1 } from "@/lib/api-tokens";
 import { dispararOferta, dispararOfertaEmGrupos, emModoTeste, MSG_MODO_TESTE } from "@/lib/disparador";
@@ -43,7 +44,7 @@ export async function POST(req: Request) {
           destino,
           texto: body.texto.trim(),
           ...(body.instancia ? { instancia: body.instancia } : {}),
-          ...(body.imagem_url ? { imagem_url: body.imagem_url } : {}),
+          ...fotoParaWhatsapp(body.imagem_url),
         }),
       }).catch(() => null);
       const d = r ? await r.json().catch(() => ({})) : { ok: false, erro: "WhatsApp offline" };

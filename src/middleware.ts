@@ -5,7 +5,8 @@ import { ehChamadaInterna } from "@/lib/segredo-interno";
 
 /**
  * Toda a /api exige login (negacao por padrao). Liberado sem login: so entrar/instalar
- * e o "reportar cupom" da vitrine publica. A /api/v1 tambem aceita token de API.
+ * o "reportar cupom" da vitrine publica
+ * e as fotos de oferta guardadas (/api/fotos). A /api/v1 tambem aceita token de API.
  * Chamadas entre os processos locais usam o segredo interno (dados/segredo-interno).
  */
 export const config = {
@@ -16,6 +17,8 @@ export const config = {
 const ROTAS_PUBLICAS: Array<{ metodos: string[]; rota: RegExp }> = [
   { metodos: ["GET", "POST"], rota: /^\/api\/auth\/?$/ },
   { metodos: ["POST"], rota: /^\/api\/cupons\/[^/]+\/reportar\/?$/ },
+  // Foto de oferta guardada pelo pega: Telegram e Evolution baixam sem login
+  { metodos: ["GET", "HEAD"], rota: /^\/api\/fotos\/[a-f0-9]{32}\.(?:jpg|png|webp)$/ },
 ];
 
 const METODOS_SEGUROS = new Set(["GET", "HEAD", "OPTIONS"]);

@@ -1,3 +1,4 @@
+import { fotoParaWhatsapp } from "./fotos-locais";
 import {
   getConfigOperacao,
   getDb,
@@ -199,7 +200,7 @@ async function enviarParaConexao(
           "Content-Type": "application/json",
           ...cabecalhosWhatsapp(conexao.token),
         },
-        body: JSON.stringify({ destino: conexao.destino, texto: mensagem, imagem_url: imagemUrl }),
+        body: JSON.stringify({ destino: conexao.destino, texto: mensagem, ...fotoParaWhatsapp(imagemUrl) }),
       });
       if (!res.ok) {
         return { ok: false, detalhe: `Servico Baileys retornou HTTP ${res.status}.` };
@@ -512,7 +513,7 @@ export async function dispararOfertaEmGrupos(
           destino,
           texto: mensagemCanal,
           ...(opcoes.instancia ? { instancia: opcoes.instancia } : {}),
-          ...(oferta.imagem_url ? { imagem_url: oferta.imagem_url } : {}),
+          ...fotoParaWhatsapp(oferta.imagem_url),
         }),
       });
       const d = (await res.json().catch(() => ({}))) as { ok?: boolean; erro?: string };

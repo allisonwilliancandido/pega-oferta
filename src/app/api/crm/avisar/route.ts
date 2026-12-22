@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { fotoParaWhatsapp } from "@/lib/fotos-locais";
 import type { Marca, Oferta } from "@/lib/db";
 import { getDbV3, type CrmContato } from "@/lib/db-v3";
 import { emModoTeste, motivoBloqueioLink, MSG_MODO_TESTE } from "@/lib/disparador";
@@ -86,7 +87,7 @@ export async function POST(req: Request) {
     const res = await fetch(`${WA_URL}/enviar`, {
       method: "POST",
       headers: { "Content-Type": "application/json", ...cabecalhosWhatsapp() },
-      body: JSON.stringify({ destino: telefone, texto, imagem_url: imagem }),
+      body: JSON.stringify({ destino: telefone, texto, ...fotoParaWhatsapp(imagem) }),
     });
     const data = (await res.json().catch(() => ({}))) as { ok?: boolean; erro?: string };
     if (!res.ok || !data.ok) {
