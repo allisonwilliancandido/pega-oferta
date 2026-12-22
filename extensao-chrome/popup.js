@@ -47,7 +47,7 @@ async function lerPagina() {
 }
 
 /** Servidor fora desta maquina (VPS com dominio): pede permissao so para aquele endereco. */
-function pedirPermissaoServidor(servidor) {
+async function pedirPermissaoServidor(servidor) {
   let origem;
   try {
     origem = new URL(servidor).origin;
@@ -55,6 +55,7 @@ function pedirPermissaoServidor(servidor) {
     return Promise.resolve(false);
   }
   if (/^http:\/\/(localhost|127\.0\.0\.1):3000$/.test(origem)) return Promise.resolve(true);
+  if (await chrome.permissions.contains({ origins: [`${origem}/*`] })) return true;
   return chrome.permissions.request({ origins: [`${origem}/*`] });
 }
 
@@ -63,8 +64,9 @@ async function enviar(disparar) {
   const servidor = document.getElementById("servidor").value.trim().replace(/\/+$/, "");
   const token = document.getElementById("token").value.trim();
   // Precisa ser o primeiro passo do clique (o Chrome so mostra o pedido de permissao durante o clique)
+  // Salva antes de tudo: o pedido de permissao do Chrome fecha o popup e o resto do codigo nao roda
+  chrome.storage.local.set({ servidor, token });
   const permitido = await pedirPermissaoServidor(servidor);
-  await chrome.storage.local.set({ servidor, token });
   if (!permitido) {
     status.className = "status err";
     status.textContent = "Sem permissao para acessar esse servidor.";
@@ -106,6 +108,16 @@ async function enviar(disparar) {
     status.className = "status err";
     status.textContent = "Nao alcancou o servidor local. O pega-oferta esta rodando?";
   }
+}
+
+// Guarda servidor e token assim que forem digitados (o popup fecha ao clicar fora)
+for (const id of ["servidor", "token"]) {
+  document.getElementById(id).addEventListener("input", () => {
+    chrome.storage.local.set({
+      servidor: document.getElementById("servidor").value.trim().replace(/\/+$/, ""),
+      token: document.getElementById("token").value.trim(),
+    });
+  });
 }
 
 document.getElementById("btnSalvar").addEventListener("click", () => enviar(false));
