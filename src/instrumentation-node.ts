@@ -1,6 +1,10 @@
 import { tickPilotoAutomatico } from "./lib/automacao";
+import { vigiarConexaoInterrompida } from "./lib/erros-benignos";
 import { getDbGrupos, rodadaDeEnvios } from "./lib/grupos";
 import { religarLinksSemLoja } from "./lib/religar-links";
+
+// Servico do WhatsApp parado no meio de um pedido nao deve parecer queda do painel no log
+vigiarConexaoInterrompida();
 
 // Prepara grupos/nichos e liga as fontes por nicho na primeira vez
 try {
