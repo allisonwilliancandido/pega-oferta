@@ -56,6 +56,16 @@ services:
                 - "traefik.http.routers.pega-oferta.tls=true"
                 - "traefik.http.routers.pega-oferta.tls.certresolver=letsencryptresolver"
                 - "traefik.http.services.pega-oferta.loadbalancer.server.port=3000"
+                # www redireciona para o dominio principal
+                - "traefik.http.routers.pega-oferta-www.rule=Host(`www.${PEGA_DOMINIO}`)"
+                - "traefik.http.routers.pega-oferta-www.entrypoints=websecure"
+                - "traefik.http.routers.pega-oferta-www.tls=true"
+                - "traefik.http.routers.pega-oferta-www.tls.certresolver=letsencryptresolver"
+                - "traefik.http.routers.pega-oferta-www.service=pega-oferta"
+                - "traefik.http.routers.pega-oferta-www.middlewares=pega-oferta-semwww"
+                - "traefik.http.middlewares.pega-oferta-semwww.redirectregex.regex=^https://www\\.(.+)"
+                - "traefik.http.middlewares.pega-oferta-semwww.redirectregex.replacement=https://$${1}"
+                - "traefik.http.middlewares.pega-oferta-semwww.redirectregex.permanent=true"
 
     pega-coletor:
         image: pega-oferta:latest
