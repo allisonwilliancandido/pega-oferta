@@ -8,6 +8,7 @@ export type LojaDetectada =
   | "shopee"
   | "aliexpress"
   | "awin"
+  | "natura"
   | "outra";
 
 export const NOMES_LOJAS: Record<LojaDetectada, string> = {
@@ -16,11 +17,12 @@ export const NOMES_LOJAS: Record<LojaDetectada, string> = {
   shopee: "Shopee",
   aliexpress: "AliExpress",
   awin: "Awin",
+  natura: "Natura",
   outra: "Loja",
 };
 
 /** Lojas com link oficial de afiliado. So esses links vao para os grupos. */
-export const LOJAS_OFICIAIS = ["amazon", "mercadolivre", "shopee", "aliexpress"] as const;
+export const LOJAS_OFICIAIS = ["amazon", "mercadolivre", "shopee", "aliexpress", "natura"] as const;
 export type LojaOficial = (typeof LOJAS_OFICIAIS)[number];
 
 export function ehLojaOficial(loja: string): loja is LojaOficial {
@@ -59,6 +61,8 @@ const DOMINIOS_LOJA: Record<LojaOficial, readonly string[]> = {
     "shopee.com.my", "shopee.ph", "shopee.sg", "shopee.co.th", "shopee.tw", "shopee.vn",
   ],
   aliexpress: ["aliexpress.com", "aliexpress.us", "aliexpress.ru"],
+  // Loja da consultora (minhaloja.natura.com) e o site da Natura (o link e trocado pela loja da consultora)
+  natura: ["minhaloja.natura.com", "natura.com.br"],
 };
 
 /** Site da loja de verdade (onde fica a pagina do produto): o dominio oficial ou um subdominio dele. */
@@ -118,6 +122,7 @@ export function ehPaginaDeProduto(url: string): boolean {
   if (loja === "amazon") return /\/(dp|gp\/product|gp\/aw\/d)\/[A-Z0-9]{10}/i.test(url);
   if (loja === "mercadolivre") return /\/p\/MLB\d+|MLB-?\d{7,}/i.test(url) && !ehVitrineML(url);
   if (loja === "shopee") return /-i\.\d+\.\d+|\/product\/\d+\/\d+/.test(url);
+  if (loja === "natura") return CODIGO_NATURA.test(url);
   return /\/item\/\d+\.html/.test(url);
 }
 
@@ -199,6 +204,7 @@ function produtoUnicoNoHtml(html: string): string | null {
     [/https?:\/\/produto\.mercadolivre\.com\.br\/(MLB-\d+)[^"'\s<>?#]*/gi, (m) => [`ml:${m[1]}`, m[0]]],
     [/https?:\/\/(?:www\.)?shopee\.com\.br\/[^"'\s<>?#]*-i\.(\d+)\.(\d+)/gi, (m) => [`shp:${m[2]}`, m[0]]],
     [/https?:\/\/(?:[a-z]{2,3}\.)?aliexpress\.com\/item\/(\d+)\.html/gi, (m) => [`ali:${m[1]}`, m[0]]],
+    [/https?:\/\/(?:www\.)?(?:minhaloja\.natura\.com|natura\.com\.br)\/p\/[^"'\s<>?#]*\/(NATBRA-\d+)/gi, (m) => [`nat:${m[1].toUpperCase()}`, m[0]]],
   ];
   for (const [re, f] of padroes) {
     for (const m of texto.matchAll(re)) {
@@ -295,6 +301,12 @@ export function extrairHashDedup(urlStr: string, tituloFallback = ""): string {
     if (m) return `aliexpress:${m[1]}`;
   }
 
+  // Natura: codigo do produto (NATBRA-241302), igual na loja da consultora e no site
+  if (loja === "natura") {
+    const m = urlStr.match(CODIGO_NATURA);
+    if (m) return `natura:${m[1].toUpperCase()}`;
+  }
+
   // Fallback por URL limpa (sem query) ou titulo normalizado
   try {
     const u = new URL(urlStr);
@@ -320,6 +332,7 @@ const TAGS_PLACEHOLDER = new Set([
   "seu_id_shopee",
   "seu_id_aliexpress",
   "seu_id_awin",
+  "sua_consultoria",
   "pegaoferta-20",
 ]);
 
@@ -389,12 +402,42 @@ export function normalizarTagMercadoLivre(valor?: string | null): string {
   return t.word || t.tool;
 }
 
+/** Codigo do produto na Natura, no caminho /p/<nome>/NATBRA-123456. */
+const CODIGO_NATURA = /\/p\/[^/?#]+\/(NATBRA-\d+)/i;
+
+/**
+ * Consultoria da Natura (o "consultoria=" do link da loja da consultora). Aceita o nome
+ * (ex.: seunome) ou qualquer link da loja que tenha consultoria= (produto ou "meus dados").
+ * Devolve "" se o que foi colado nao serve.
+ */
+export function lerConsultoriaNatura(valor?: string | null): string {
+  let limpa = tagValida(valor);
+  if (/consultoria=/i.test(limpa)) {
+    try {
+      const u = new URL(limpa.startsWith("http") ? limpa : `https://x.com/?${limpa.replace(/^.*\?/, "")}`);
+      limpa = (u.searchParams.get("consultoria") || "").trim();
+    } catch {
+      return "";
+    }
+  }
+  return /^[A-Za-z0-9._-]{2,60}$/.test(limpa) ? limpa.toLowerCase() : "";
+}
+
+/** Mensagem pro usuario quando o que ele colou nao serve como consultoria (null = ok). */
+export function erroConsultoriaNatura(valor?: string | null): string | null {
+  const bruto = (valor || "").trim();
+  if (!bruto || !tagValida(bruto)) return null;
+  if (lerConsultoriaNatura(bruto)) return null;
+  return "Consultoria da Natura inválida. Digite o nome da sua consultoria (ex.: seunome) ou cole um link da sua loja (minhaloja.natura.com) que tenha consultoria=.";
+}
+
 export function converterLinkAfiliado(
   urlExpandida: string,
   marca: Pick<
     Marca,
     "amazon_tag" | "shopee_id" | "mercadolivre_tag" | "aliexpress_id" | "awin_id"
-  >
+  > &
+    Partial<Pick<Marca, "natura_consultoria">>
 ): { urlAfiliado: string; loja: LojaDetectada; convertido: boolean } {
   const loja = detectarLoja(urlExpandida);
 
@@ -448,6 +491,7 @@ export function converterLinkAfiliado(
     const shp = tagValida(marca.shopee_id);
     const ali = tagValida(marca.aliexpress_id);
     const awin = tagValida(marca.awin_id);
+    const natura = lerConsultoriaNatura(marca.natura_consultoria);
 
     if (loja === "amazon" && amz) {
       const m = urlExpandida.match(/(?:\/dp\/|\/gp\/product\/)([A-Z0-9]{10})/i);
@@ -471,6 +515,28 @@ export function converterLinkAfiliado(
       u.searchParams.set("utm_source", `an_${shp}`);
       u.searchParams.set("utm_medium", "affiliates");
       return { urlAfiliado: u.toString(), loja, convertido: true };
+    }
+
+    // Natura: o produto vai para a loja da consultora (minhaloja.natura.com) com o consultoria= dela.
+    // Vale tanto para o link do site (natura.com.br) quanto para o da loja de outra consultora.
+    if (loja === "natura" && natura) {
+      const m = urlExpandida.match(CODIGO_NATURA);
+      if (!m) {
+        // Pagina que nao e de produto (inicio, categoria): mesma pagina na loja da consultora
+        const pagina = new URL(`https://www.minhaloja.natura.com${u.pathname}`);
+        for (const [k, v] of u.searchParams) if (!/^(consultoria|marca|position|listTitle)$/i.test(k)) pagina.searchParams.set(k, v);
+        pagina.searchParams.set("consultoria", natura);
+        pagina.searchParams.set("marca", "natura");
+        return { urlAfiliado: pagina.toString(), loja, convertido: true };
+      }
+      const nome = urlExpandida.match(/\/p\/([^/?#]+)\//)?.[1] || "produto";
+      return {
+        urlAfiliado: `https://www.minhaloja.natura.com/p/${nome}/${m[1].toUpperCase()}?consultoria=${encodeURIComponent(
+          natura
+        )}&marca=natura`,
+        loja,
+        convertido: true,
+      };
     }
 
     // AliExpress Portals: a chave da conta (aff_short_key) vai no deep link oficial
@@ -527,7 +593,11 @@ export function linkCurtoShopee(url: string): boolean {
  */
 export function linkComTagDoUsuario(
   url: string | null | undefined,
-  marca: Pick<Marca, "amazon_tag" | "shopee_id" | "mercadolivre_tag" | "aliexpress_id"> | null | undefined,
+  marca:
+    | (Pick<Marca, "amazon_tag" | "shopee_id" | "mercadolivre_tag" | "aliexpress_id"> &
+        Partial<Pick<Marca, "natura_consultoria">>)
+    | null
+    | undefined,
   opcoes: { shopeeApiAtiva: boolean; urlOriginal?: string | null }
 ): boolean {
   if (!url || !marca) return false;
@@ -567,6 +637,14 @@ export function linkComTagDoUsuario(
       Boolean(id) &&
       u.hostname === "s.click.aliexpress.com" &&
       u.searchParams.get("aff_short_key") === id
+    );
+  }
+  if (loja === "natura") {
+    const consultoria = lerConsultoriaNatura(marca.natura_consultoria);
+    return (
+      Boolean(consultoria) &&
+      u.hostname === "www.minhaloja.natura.com" &&
+      (u.searchParams.get("consultoria") || "").toLowerCase() === consultoria
     );
   }
   return false;

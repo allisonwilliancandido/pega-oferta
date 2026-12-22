@@ -16,6 +16,7 @@ export interface Marca {
   mercadolivre_tag: string;
   aliexpress_id: string;
   awin_id: string;
+  natura_consultoria: string;
   template_mensagem: string;
   ativa: number;
   criado_em: string;
@@ -32,6 +33,9 @@ export interface Fonte {
   intervalo_min: number;
   ultima_coleta: string | null;
   total_coletadas: number;
+  /** Ultimo erro da coleta ("" = sem erro) e quando foi. A fonte com erro espera antes de tentar de novo. */
+  ultimo_erro?: string;
+  ultimo_erro_em?: string | null;
   criado_em: string;
 }
 
@@ -227,6 +231,18 @@ export function getDb(): DatabaseSync {
       valor TEXT NOT NULL
     );
   `);
+
+  for (const alter of [
+    "ALTER TABLE marcas ADD COLUMN natura_consultoria TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE fontes ADD COLUMN ultimo_erro TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE fontes ADD COLUMN ultimo_erro_em TEXT",
+  ]) {
+    try {
+      db.exec(alter);
+    } catch {
+      /* coluna ja existe */
+    }
+  }
 
   seedInitialData(db);
   limparDemosEDuplicadas(db);

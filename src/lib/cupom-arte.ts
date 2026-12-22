@@ -97,6 +97,17 @@ export const ESTILOS_LOJA: Record<string, EstiloLoja> = {
     logoUrl: "/logos/magalu.png",
     precisaPillClaroNoOficial: false,
   },
+  natura: {
+    nome: "Natura",
+    bg: "#F47920",
+    fg: "#FFFFFF",
+    acento: "#F47920",
+    badgeBg: "#F47920",
+    badgeFg: "#FFFFFF",
+    sigla: "NA",
+    logoUrl: "",
+    precisaPillClaroNoOficial: false,
+  },
   outra: {
     nome: "Cupom Especial",
     bg: "#181B22",

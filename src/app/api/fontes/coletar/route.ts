@@ -47,7 +47,7 @@ export async function POST(req: Request) {
 
   coletandoAgora = true;
   try {
-    const settled = await Promise.allSettled(fontes.map((f) => coletarFonteRss(f)));
+    const settled = await Promise.allSettled(fontes.map((f) => coletarFonteRss(f, { ignorarEspera: !body.automatico })));
     const resultados: ResultadoColeta[] = settled.map((item, i) => {
       if (item.status === "fulfilled") return item.value;
       return {

@@ -333,6 +333,7 @@ fonte / grupo espelhado  →  limpa o texto  →  troca o link pela sua tag  →
 | Shopee | AppID + Secret da Open API (recomendado) ou o Affiliate ID | link curto oficial `s.shopee.com.br/...` (sem API: `utm_source=an_<ID>`) |
 | AliExpress | sua `aff_short_key` do Portals | deep link oficial `s.click.aliexpress.com/deep_link.htm` |
 | Awin | seu Publisher ID | troca o `awinaffid` mantendo a loja (`awinmid`). Serve na troca de link; ofertas Awin não vão para os grupos |
+| Natura (consultora) | a sua consultoria (`seunome`) ou um link da sua loja | `minhaloja.natura.com/p/.../NATBRA-ID?consultoria=seunome&marca=natura` (link do site natura.com.br ou de outra consultora vira o da sua loja) |
 
 Cole em **Contas de Afiliado**. Não sabe qual é a sua? Gere um link no portal da loja e cole no **extrator**: ele acha a tag sozinho.
 

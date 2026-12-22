@@ -90,6 +90,8 @@ interface Fonte {
   ativa: number;
   total_coletadas: number;
   ultima_coleta: string | null;
+  ultimo_erro?: string;
+  ultimo_erro_em?: string | null;
 }
 
 interface GrupoWa {
@@ -320,6 +322,40 @@ export default function FontesPage() {
     } finally {
       setSalvandoEspelho(false);
     }
+  }
+
+  const [sincronizandoId, setSincronizandoId] = useState<string | null>(null);
+
+  async function sincronizarFonte(id: string, nome: string) {
+    setSincronizandoId(id);
+    try {
+      const res = await fetch("/api/fontes/coletar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fonte_id: id }),
+      });
+      const d = (await res.json().catch(() => ({}))) as {
+        resultados?: Array<{ novas: number; lidas: number; cupons?: number; erro?: string }>;
+      };
+      const r = d.resultados?.[0];
+      setAviso(
+        !r
+          ? `Não consegui sincronizar "${nome}".`
+          : r.erro
+            ? `"${nome}" com erro: ${r.erro}`
+            : `"${nome}": ${r.lidas} lida(s), ${r.novas} nova(s)${r.cupons ? `, ${r.cupons} cupom(ns) no Radar` : ""}.`
+      );
+      await carregar();
+    } finally {
+      setSincronizandoId(null);
+    }
+  }
+
+  async function removerFonte(id: string, nome: string) {
+    if (!window.confirm(`Remover a fonte "${nome}"?`)) return;
+    await fetch(`/api/fontes/${id}`, { method: "DELETE" });
+    setAviso(`Fonte "${nome}" removida.`);
+    await carregar();
   }
 
   async function ativarFonteCatalogo(nome: string, url: string) {
@@ -750,7 +786,9 @@ export default function FontesPage() {
         {abaBiblioteca === "gratuitas" && (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {FONTES_GRATUITAS_BR.filter((f) => nichoCatalogo === "todos" || f.nicho === nichoCatalogo).map((item) => {
-              const ativa = fontes.some((f) => f.url.toLowerCase() === item.url.toLowerCase());
+              const fonteAtiva = fontes.find((f) => f.url.toLowerCase() === item.url.toLowerCase());
+              const ativa = Boolean(fonteAtiva);
+              const erroFonte = fonteAtiva?.ultimo_erro || "";
               return (
                 <article key={item.url} className="caixa flex flex-col justify-between p-5">
                   <div>
@@ -764,11 +802,12 @@ export default function FontesPage() {
                         </span>
                         <span className="truncate">{item.nome}</span>
                       </span>
-                      <span className={`selo shrink-0 ${ativa ? "selo-ok" : ""}`}>
-                        {ativa ? "Ativa ✓" : "Grátis"}
+                      <span className={`selo shrink-0 ${erroFonte ? "selo-alerta" : ativa ? "selo-ok" : ""}`}>
+                        {erroFonte ? "Com erro" : ativa ? "Ativa ✓" : "Grátis"}
                       </span>
                     </div>
                     <p className="mt-3 text-xs leading-relaxed text-tinta-2">{item.descricao}</p>
+                    {erroFonte && <p className="mt-2 text-[11px] font-semibold text-fogo">Última coleta falhou: {erroFonte}</p>}
                   </div>
                   <div className="mt-4 flex items-center justify-between border-t border-linha pt-3">
                     <span className="text-[11px] font-medium text-tinta-3">{item.categoria}</span>
@@ -907,6 +946,54 @@ export default function FontesPage() {
                 </Link>
               </div>
             </article>
+
+            {/* Fontes adicionadas por voce, com o ultimo erro de cada uma */}
+            {fontes.filter((f) => f.tipo === "rss" && !URLS_CATALOGO.has(f.url.toLowerCase())).length > 0 && (
+              <article className="caixa p-5 md:col-span-2 lg:col-span-3">
+                <p className="font-display text-sm font-extrabold text-tinta">Suas fontes adicionadas</p>
+                <ul className="mt-3 divide-y divide-linha">
+                  {fontes
+                    .filter((f) => f.tipo === "rss" && !URLS_CATALOGO.has(f.url.toLowerCase()))
+                    .map((f) => (
+                      <li key={f.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-semibold text-tinta">
+                            {f.nome} <span className="font-normal text-tinta-3">· {f.url}</span>
+                          </p>
+                          <p className="mt-0.5 text-tinta-3">
+                            {f.ultima_coleta
+                              ? `Última coleta: ${new Date(f.ultima_coleta).toLocaleString("pt-BR")} · ${f.total_coletadas} oferta(s) no total`
+                              : "Nunca coletou com sucesso"}
+                          </p>
+                          {f.ultimo_erro && (
+                            <p className="mt-0.5 font-semibold text-fogo">
+                              Erro: {f.ultimo_erro}
+                              {f.ultimo_erro_em ? ` (${new Date(f.ultimo_erro_em).toLocaleString("pt-BR")})` : ""}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => sincronizarFonte(f.id, f.nome)}
+                            disabled={sincronizandoId === f.id}
+                            className="font-semibold text-fogo hover:underline disabled:opacity-50"
+                          >
+                            {sincronizandoId === f.id ? "Sincronizando..." : "Sincronizar"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removerFonte(f.id, f.nome)}
+                            className="font-semibold text-tinta-3 hover:text-erro hover:underline"
+                          >
+                            Remover
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                </ul>
+              </article>
+            )}
 
             {/* Feeds RSS extras cadastrados */}
             <article className="caixa flex flex-col justify-between p-5">

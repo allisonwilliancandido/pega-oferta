@@ -55,6 +55,7 @@ const LOJAS: Record<string, string> = {
   mercadolivre: "Mercado Livre",
   shopee: "Shopee",
   aliexpress: "AliExpress",
+  natura: "Natura",
   awin: "Awin",
   outra: "Loja",
 };
@@ -74,6 +75,15 @@ export default function OfertasPage() {
   const [gavetaAberta, setGavetaAberta] = useState(false);
 
   const [textoCola, setTextoCola] = useState("");
+  const [modoLote, setModoLote] = useState(false);
+  const [textoLote, setTextoLote] = useState("");
+  const [aprovarLote, setAprovarLote] = useState(true);
+  const [enviandoLote, setEnviandoLote] = useState(false);
+  const [resultadoLote, setResultadoLote] = useState<{
+    salvas: number;
+    total: number;
+    resultados: Array<{ link: string; status: string; titulo?: string; loja?: string; preco?: number; detalhe?: string }>;
+  } | null>(null);
   const [preview, setPreview] = useState<PreviewParse | null>(null);
   const [duplicadaAviso, setDuplicadaAviso] = useState(false);
   const [carregandoParse, setCarregandoParse] = useState(false);
@@ -182,6 +192,35 @@ export default function OfertasPage() {
     }
   }
 
+  async function salvarLote() {
+    if (!textoLote.trim()) return;
+    setEnviandoLote(true);
+    setResultadoLote(null);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/ofertas/lote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ texto: textoLote, aprovar: aprovarLote }),
+      });
+      const d = (await res.json().catch(() => ({}))) as {
+        erro?: string;
+        salvas?: number;
+        total?: number;
+        resultados?: Array<{ link: string; status: string; titulo?: string; loja?: string; preco?: number; detalhe?: string }>;
+      };
+      if (!res.ok || !d.resultados) {
+        setFeedback(d.erro || "Erro ao salvar os links.");
+        return;
+      }
+      setResultadoLote({ salvas: d.salvas || 0, total: d.total || 0, resultados: d.resultados });
+      if (d.salvas) setTextoLote("");
+      await carregar();
+    } finally {
+      setEnviandoLote(false);
+    }
+  }
+
   async function disparar(id: string) {
     setDisparandoId(id);
     setFeedback(null);
@@ -212,16 +251,23 @@ export default function OfertasPage() {
       const d = (await res.json().catch(() => ({}))) as {
         novas?: number;
         duplicadas?: number;
-        resultados?: Array<{ novas: number; duplicadas?: number }>;
+        resultados?: Array<{ novas: number; duplicadas?: number; fonte_nome?: string; erro?: string }>;
       };
       const novas = d.novas ?? (d.resultados || []).reduce((s, r) => s + (r.novas || 0), 0);
       const repetidas = d.duplicadas ?? (d.resultados || []).reduce((s, r) => s + (r.duplicadas || 0), 0);
+      const comErro = (d.resultados || []).filter((r) => r.erro);
+      const avisoErros = comErro.length
+        ? ` ${comErro.length} fonte(s) com erro: ${comErro
+            .slice(0, 3)
+            .map((r) => `${r.fonte_nome || "fonte"} (${r.erro})`)
+            .join("; ")}${comErro.length > 3 ? "; ..." : ""}. Veja todas em Fontes.`
+        : "";
       setFeedback(
-        (d.resultados || []).length === 0
+        ((d.resultados || []).length === 0
           ? "Nenhuma fonte ativa. Ative as fontes gratuitas em Fontes & Espelho."
           : novas > 0
             ? `Sincronizado: ${novas} oferta(s) nova(s)${repetidas ? `, ${repetidas} repetida(s) barrada(s)` : ""}.`
-            : "Tudo em dia: nenhuma oferta nova desde a última sincronização."
+            : "Tudo em dia: nenhuma oferta nova desde a última sincronização.") + avisoErros
       );
       await carregar();
     } finally {
@@ -376,6 +422,7 @@ export default function OfertasPage() {
             <option value="mercadolivre">Mercado Livre</option>
             <option value="shopee">Shopee</option>
             <option value="aliexpress">AliExpress</option>
+            <option value="natura">Natura</option>
             <option value="awin">Awin</option>
           </select>
 
@@ -594,7 +641,85 @@ export default function OfertasPage() {
         titulo="Colar oferta ou link"
         subtitulo="Desencurta o link, puxa a foto automaticamente, aplica sua tag e salva o cupom no Radar."
       >
-        <div className="space-y-4">
+        <div className="mb-4 inline-flex rounded-[10px] border border-linha bg-fundo p-1 text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => setModoLote(false)}
+            className={`rounded-[8px] px-3 py-1.5 ${!modoLote ? "bg-acao text-acao-texto" : "text-tinta-2"}`}
+          >
+            Uma oferta
+          </button>
+          <button
+            type="button"
+            onClick={() => setModoLote(true)}
+            className={`rounded-[8px] px-3 py-1.5 ${modoLote ? "bg-acao text-acao-texto" : "text-tinta-2"}`}
+          >
+            Vários links
+          </button>
+        </div>
+
+        {modoLote && (
+          <div className="space-y-4">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-tinta-3">
+                Um link por linha (até 30)
+              </label>
+              <textarea
+                rows={8}
+                value={textoLote}
+                onChange={(e) => setTextoLote(e.target.value)}
+                placeholder={"https://www.minhaloja.natura.com/p/.../NATBRA-241302\nhttps://www.minhaloja.natura.com/p/.../NATBRA-123456\n..."}
+                className="campo resize-none font-mono text-xs"
+              />
+              <p className="mt-1.5 text-[11px] text-tinta-3">
+                Cada link vira uma oferta com a sua tag, foto e preço lidos da página (uma pausa entre um e outro).
+                Link sem a sua tag configurada não é salvo.
+              </p>
+            </div>
+            <label className="flex cursor-pointer items-start gap-2 text-xs text-tinta-2">
+              <input
+                type="checkbox"
+                checked={aprovarLote}
+                onChange={(e) => setAprovarLote(e.target.checked)}
+                className="mt-0.5 h-4 w-4"
+              />
+              <span>Já aprovar: o piloto automático envia no ritmo de cada grupo.</span>
+            </label>
+            <button
+              type="button"
+              onClick={salvarLote}
+              disabled={enviandoLote || !textoLote.trim()}
+              className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-[10px] bg-acao px-4 text-xs font-semibold text-acao-texto hover:bg-acao-forte disabled:opacity-50"
+            >
+              <Check className="h-3.5 w-3.5" />
+              <span>{enviandoLote ? "Lendo os links..." : "Salvar todos"}</span>
+            </button>
+
+            {resultadoLote && (
+              <div className="rounded-[14px] border border-linha bg-rebaixo/60 p-4 text-xs">
+                <p className="font-semibold text-tinta">
+                  {resultadoLote.salvas} de {resultadoLote.total} salva(s).
+                </p>
+                <ul className="mt-2 space-y-1.5">
+                  {resultadoLote.resultados.map((r, i) => (
+                    <li key={i} className="flex items-start gap-2">
+                      <span className={`selo shrink-0 ${r.status === "ok" ? "selo-ok" : "selo-alerta"}`}>
+                        {r.status === "ok" ? "salva" : r.status === "repetida" ? "repetida" : "não salva"}
+                      </span>
+                      <span className="min-w-0 break-words text-tinta-2">
+                        {r.titulo ? <strong className="text-tinta">{r.titulo}</strong> : r.link}
+                        {r.preco ? ` · R$ ${r.preco.toFixed(2).replace(".", ",")}` : ""}
+                        {r.detalhe ? ` — ${r.detalhe}` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className={`space-y-4 ${modoLote ? "hidden" : ""}`}>
           <div>
             <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-tinta-3">
               Texto ou link da promocao
@@ -603,7 +728,7 @@ export default function OfertasPage() {
               rows={5}
               value={textoCola}
               onChange={(e) => setTextoCola(e.target.value)}
-              placeholder="Cole aqui qualquer mensagem de grupo ou link da Amazon, Mercado Livre, Shopee ou AliExpress..."
+              placeholder="Cole aqui qualquer mensagem de grupo ou link da Amazon, Mercado Livre, Shopee, AliExpress ou Natura..."
               className="campo resize-none"
             />
           </div>

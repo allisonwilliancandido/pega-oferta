@@ -32,6 +32,7 @@ interface Marca {
   mercadolivre_tag: string;
   aliexpress_id: string;
   awin_id: string;
+  natura_consultoria: string;
   template_mensagem: string;
 }
 
@@ -119,6 +120,18 @@ export default function MarcasPage() {
       portalUrl: "https://portals.aliexpress.com/",
       exemploLink: "https://s.click.aliexpress.com/e/_Dm9x1A",
     },
+    natura: {
+      alerta:
+        "Para consultoras Natura: a venda é creditada pela consultoria que aparece no link da sua loja (minhaloja.natura.com).",
+      passos: [
+        "Abra a sua loja de consultora (botão abaixo) já logada.",
+        "Abra qualquer produto e copie o link da barra de endereço. Ele tem «consultoria=seunome».",
+        "Cole o link abaixo (pegamos a consultoria sozinhos) ou digite só o nome da consultoria (ex.: seunome).",
+      ],
+      portalLabel: "Abrir minha loja Natura",
+      portalUrl: "https://www.minhaloja.natura.com/",
+      exemploLink: "https://www.minhaloja.natura.com/p/.../NATBRA-241302?consultoria=seunome&marca=natura",
+    },
     awin: {
       passos: [
         "Entre no painel Awin (botão abaixo) com sua conta de Publisher.",
@@ -149,6 +162,16 @@ export default function MarcasPage() {
     try {
       const u = new URL(limpo.startsWith("http") ? limpo : `https://${limpo}`);
       const p = u.searchParams;
+
+      const consultoria = (p.get("consultoria") || "").trim();
+      if (consultoria && /natura/i.test(u.hostname)) {
+        setSelecionada({ ...selecionada, natura_consultoria: consultoria.toLowerCase() });
+        setMsgExtracao({
+          tipo: "ok",
+          texto: `Consultoria Natura extraída: ${consultoria.toLowerCase()} — agora clique em Salvar!`,
+        });
+        return;
+      }
 
       const mattWord = (p.get("matt_word") || "").trim();
       const mattTool = (p.get("matt_tool") || "").trim();
@@ -210,7 +233,7 @@ export default function MarcasPage() {
       setMsgExtracao({
         tipo: "aviso",
         texto:
-          "Não encontrei um código de afiliado nessa URL. Confira se ela tem matt_tool=, tag=, utm_source=an_ ou awinaffid=.",
+          "Não encontrei um código de afiliado nessa URL. Confira se ela tem matt_tool=, tag=, utm_source=an_, awinaffid= ou consultoria=.",
       });
     } catch {
       /* usuario ainda digitando */
@@ -344,6 +367,16 @@ export default function MarcasPage() {
           onde: "Painel Awin → Publisher ID",
           portal: "https://ui.awin.com/",
         },
+        {
+          id: "natura",
+          nome: "Natura (consultora)",
+          cor: "#F47920",
+          logo: "",
+          pillClaro: false,
+          valor: isTagReal(selecionada.natura_consultoria) ? selecionada.natura_consultoria : "",
+          onde: "Link da sua loja minhaloja.natura.com → consultoria= (ex: seunome)",
+          portal: "https://www.minhaloja.natura.com/",
+        },
       ]
     : [];
 
@@ -352,7 +385,7 @@ export default function MarcasPage() {
       <PageHeader
         sobrelinha="COMISSOES & IDENTIDADE"
         titulo="Contas de Afiliado."
-        subtitulo="Conecte suas tags da Amazon, Mercado Livre, Shopee, AliExpress e Awin. Enquanto uma loja estiver sem tag, o link vai direto pro produto sem inventar nada."
+        subtitulo="Conecte suas tags da Amazon, Mercado Livre, Shopee, AliExpress, Awin e Natura (consultora). Enquanto uma loja estiver sem tag, o link vai direto pro produto sem inventar nada."
         acoes={
           <>
             <button
@@ -414,7 +447,7 @@ export default function MarcasPage() {
         </div>
       )}
 
-      {/* Grade limpa das 5 lojas de afiliado */}
+      {/* Grade limpa das lojas de afiliado */}
       <section className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {lojas.map((l) => {
           const ativa = Boolean(l.valor);
@@ -430,11 +463,17 @@ export default function MarcasPage() {
                     l.pillClaro ? "rounded-md bg-white px-2.5 py-1" : ""
                   }`}
                 >
-                  <img
-                    src={l.logo}
-                    alt={l.nome}
-                    className="h-6 w-auto max-w-[125px] object-contain"
-                  />
+                  {l.logo ? (
+                    <img
+                      src={l.logo}
+                      alt={l.nome}
+                      className="h-6 w-auto max-w-[125px] object-contain"
+                    />
+                  ) : (
+                    <span className="font-display text-lg font-extrabold lowercase leading-6 text-white">
+                      {l.id}
+                    </span>
+                  )}
                 </span>
                 <span
                   className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
@@ -689,6 +728,19 @@ export default function MarcasPage() {
                   value={isTagReal(selecionada.awin_id) ? selecionada.awin_id : ""}
                   onChange={(e) => setSelecionada({ ...selecionada, awin_id: e.target.value })}
                   placeholder="ex: 1459201"
+                  className="campo font-mono"
+                />
+              </div>
+            )}
+            {(lojaFocada === "todas" || lojaFocada === "natura") && (
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-tinta-2">
+                  Natura (consultoria)
+                </label>
+                <input
+                  value={isTagReal(selecionada.natura_consultoria) ? selecionada.natura_consultoria : ""}
+                  onChange={(e) => setSelecionada({ ...selecionada, natura_consultoria: e.target.value })}
+                  placeholder="ex: seunome (ou cole o link da sua loja)"
                   className="campo font-mono"
                 />
               </div>

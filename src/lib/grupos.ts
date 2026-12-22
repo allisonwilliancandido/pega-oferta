@@ -407,6 +407,7 @@ const NOME_LOJA: Record<string, string> = {
   mercadolivre: "Mercado Livre",
   shopee: "Shopee",
   aliexpress: "AliExpress",
+  natura: "Natura",
 };
 
 /** Destino das outras redes (canal do Buffer). */

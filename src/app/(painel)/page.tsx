@@ -25,6 +25,7 @@ const ESTILO_SEM_FOTO: Record<string, { bg: string; logo: string; pillClaro: boo
   shopee: { bg: "#EE4D2D", logo: "/logos/shopee.svg", pillClaro: true },
   aliexpress: { bg: "#E62E04", logo: "/logos/aliexpress.svg", pillClaro: true },
   awin: { bg: "#0086FF", logo: "/logos/magalu.png", pillClaro: false },
+  natura: { bg: "#F47920", logo: "", pillClaro: false },
   outra: { bg: "#181614", logo: "", pillClaro: false },
 };
 
@@ -118,7 +119,8 @@ export default async function InicioPage() {
         tagValida(marcaPrincipal.shopee_id) ||
         tagValida(marcaPrincipal.mercadolivre_tag) ||
         tagValida(marcaPrincipal.aliexpress_id) ||
-        tagValida(marcaPrincipal.awin_id))
+        tagValida(marcaPrincipal.awin_id) ||
+        tagValida(marcaPrincipal.natura_consultoria))
   );
 
   // Mesma fonte de verdade usada no menu lateral

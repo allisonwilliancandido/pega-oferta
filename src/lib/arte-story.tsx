@@ -99,6 +99,7 @@ const LOJAS: Record<string, string> = {
   mercadolivre: "Mercado Livre",
   shopee: "Shopee",
   aliexpress: "AliExpress",
+  natura: "Natura",
   magalu: "Magalu",
 };
 

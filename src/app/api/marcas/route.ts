@@ -1,4 +1,4 @@
-import { erroTagMercadoLivre, normalizarTagMercadoLivre } from "@/lib/afiliado";
+import { erroConsultoriaNatura, erroTagMercadoLivre, lerConsultoriaNatura, normalizarTagMercadoLivre } from "@/lib/afiliado";
 import { NextResponse } from "next/server";
 import { getDb, gerarId, type Marca } from "@/lib/db";
 
@@ -20,6 +20,10 @@ export async function POST(req: Request) {
   if (body.mercadolivre_tag !== undefined && erroMl) {
     return NextResponse.json({ erro: erroMl }, { status: 400 });
   }
+  const erroNatura = erroConsultoriaNatura(body.natura_consultoria);
+  if (body.natura_consultoria !== undefined && erroNatura) {
+    return NextResponse.json({ erro: erroNatura }, { status: 400 });
+  }
 
   const id = gerarId("mrc");
   const slugBase = body.nome
@@ -37,9 +41,9 @@ export async function POST(req: Request) {
   db.prepare(`
     INSERT INTO marcas (
       id, nome, slug, nichos, palavras_bloqueadas, preco_min, preco_max,
-      amazon_tag, shopee_id, mercadolivre_tag, aliexpress_id, awin_id,
+      amazon_tag, shopee_id, mercadolivre_tag, aliexpress_id, awin_id, natura_consultoria,
       template_mensagem, ativa, criado_em
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
   `).run(
     id,
     body.nome.trim(),
@@ -53,6 +57,7 @@ export async function POST(req: Request) {
     normalizarTagMercadoLivre(body.mercadolivre_tag),
     body.aliexpress_id || "",
     body.awin_id || "",
+    lerConsultoriaNatura(body.natura_consultoria),
     templatePadrao,
     new Date().toISOString()
   );

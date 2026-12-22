@@ -34,6 +34,7 @@ function detectarLojaTexto(texto: string): string {
     return "mercadolivre";
   if (t.includes("shopee") || t.includes("shope.ee")) return "shopee";
   if (t.includes("aliexpress") || /\bali\b/.test(t)) return "aliexpress";
+  if (t.includes("natura")) return "natura";
   if (t.includes("magalu") || t.includes("magazine") || t.includes("kabum") || t.includes("casas bahia"))
     return "awin";
   return "outra";

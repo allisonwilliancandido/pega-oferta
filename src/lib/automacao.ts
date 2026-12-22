@@ -67,6 +67,7 @@ export async function checarMonitor(monitorId: string): Promise<ResultadoMonitor
             mercadolivre_tag: marca.mercadolivre_tag,
             aliexpress_id: marca.aliexpress_id,
             awin_id: marca.awin_id,
+            natura_consultoria: marca.natura_consultoria,
           }),
           monitor.url
         );

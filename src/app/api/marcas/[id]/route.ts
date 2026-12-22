@@ -1,4 +1,4 @@
-import { erroTagMercadoLivre, normalizarTagMercadoLivre } from "@/lib/afiliado";
+import { erroConsultoriaNatura, erroTagMercadoLivre, lerConsultoriaNatura, normalizarTagMercadoLivre } from "@/lib/afiliado";
 import { NextResponse } from "next/server";
 import { getDb, type Marca } from "@/lib/db";
 
@@ -18,6 +18,10 @@ export async function PATCH(
   if (body.mercadolivre_tag !== undefined && erroMl) {
     return NextResponse.json({ erro: erroMl }, { status: 400 });
   }
+  const erroNatura = erroConsultoriaNatura(body.natura_consultoria);
+  if (body.natura_consultoria !== undefined && erroNatura) {
+    return NextResponse.json({ erro: erroNatura }, { status: 400 });
+  }
 
   db.prepare(`
     UPDATE marcas SET
@@ -31,6 +35,7 @@ export async function PATCH(
       mercadolivre_tag = ?,
       aliexpress_id = ?,
       awin_id = ?,
+      natura_consultoria = ?,
       template_mensagem = ?
     WHERE id = ?
   `).run(
@@ -44,6 +49,7 @@ export async function PATCH(
     body.mercadolivre_tag !== undefined ? normalizarTagMercadoLivre(body.mercadolivre_tag) : atual.mercadolivre_tag,
     body.aliexpress_id ?? atual.aliexpress_id,
     body.awin_id ?? atual.awin_id,
+    body.natura_consultoria !== undefined ? lerConsultoriaNatura(body.natura_consultoria) : atual.natura_consultoria,
     body.template_mensagem ?? atual.template_mensagem,
     id
   );

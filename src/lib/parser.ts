@@ -1,4 +1,5 @@
 import {
+  detectarLoja,
   converterLinkAfiliado,
   desencurtarUrl,
   extrairHashDedup,
@@ -270,14 +271,22 @@ export async function parsearTextoOferta(
   const { encontrada: urlEncontrada, expandida: urlExpandida } = await urlDaLojaNaMensagem(textoBruto);
   const meta = urlExpandida
     ? await extrairMetadadosUrl(urlExpandida, exigirFotoDaLoja)
-    : { imagemUrl: "", tituloPagina: "" };
+    : { imagemUrl: "", tituloPagina: "", precoAtual: 0, precoAntigo: 0 };
   // A pagina nao entregou a foto: Mercado Livre pelo Chrome logado, Shopee pela API de afiliados
   if (urlExpandida && !meta.imagemUrl) {
     meta.imagemUrl =
       (await extrairFotoProdutoMercadoLivre(urlExpandida).catch(() => "")) ||
       (await fotoProdutoShopee(urlExpandida).catch(() => ""));
   }
-  const { preco, precoAntigo, descontoPct } = extrairPrecos(textoBruto);
+  let { preco, precoAntigo, descontoPct } = extrairPrecos(textoBruto);
+  // Natura: link puro (sem preco escrito) usa o preco da pagina do produto (JSON-LD da loja)
+  if (!preco && meta.precoAtual > 0 && detectarLoja(urlExpandida || "") === "natura") {
+    preco = meta.precoAtual;
+    if (meta.precoAntigo > preco) {
+      precoAntigo = meta.precoAntigo;
+      descontoPct = Math.round(((precoAntigo - preco) / precoAntigo) * 100);
+    }
+  }
   const cupom = extrairCupom(textoBruto);
   const tituloExtraido = extrairTitulo(textoBruto);
   const titulo = tituloExtraido === "Oferta sem titulo" && meta.tituloPagina ? meta.tituloPagina.slice(0, 140) : tituloExtraido;

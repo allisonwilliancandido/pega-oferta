@@ -264,6 +264,7 @@ function detectarLojaRapida(texto: string): string {
     return "mercadolivre";
   if (t.includes("shopee") || t.includes("shope.ee")) return "shopee";
   if (t.includes("aliexpress")) return "aliexpress";
+  if (t.includes("natura")) return "natura";
   if (t.includes("magalu") || t.includes("kabum")) return "awin";
   return "";
 }

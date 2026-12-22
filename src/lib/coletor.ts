@@ -33,6 +33,8 @@ export interface ResultadoColeta {
   filtradas: number;
   cupons?: number;
   erro?: string;
+  /** Fonte com erro recente: nao foi tentada agora (espera antes de insistir). */
+  pulada?: boolean;
 }
 
 function limparHtml(str: string): string {
@@ -68,6 +70,7 @@ function mapearLojaPorDominio(dominio?: string | null, nome?: string | null): Lo
     return "mercadolivre";
   if (s.includes("shopee")) return "shopee";
   if (s.includes("aliexpress")) return "aliexpress";
+  if (s.includes("natura")) return "natura";
   if (s.includes("magalu") || s.includes("magazineluiza") || s.includes("kabum") || s.includes("nike") || s.includes("netshoes"))
     return "awin";
   return "outra";
@@ -267,7 +270,7 @@ export async function linkDaLojaComTag(destino: string, marca: Marca): Promise<L
   const host = hostDe(final);
   if (!host || /(^|\.)promobit\.com\.br$/.test(host) || /(^|\.)pechinchou\.com\.br$/.test(host)) return null;
 
-  // So loja oficial (Amazon, Mercado Livre, Shopee, AliExpress). Site qualquer nao entra.
+  // So loja oficial (Amazon, Mercado Livre, Shopee, AliExpress, Natura). Site qualquer nao entra.
   const loja = detectarLoja(final);
   if (!ehLojaOficial(loja)) return null;
   // Link curto da Shopee que nao abriu ate o produto: e o link do agregador (comissao dele). Descarta.
@@ -803,7 +806,56 @@ async function coletarTelegramPublico(fonte: Fonte, marca: Marca, canal: string)
   }
 }
 
-export async function coletarFonteRss(fonte: Fonte): Promise<ResultadoColeta> {
+/** Depois de um erro, a coleta automatica espera isto antes de tentar a mesma fonte de novo. */
+const ESPERA_APOS_ERRO_MS = 10 * 60_000;
+
+/**
+ * Coleta uma fonte e guarda o erro dela (aparece no painel e no log). Fonte que deu erro nao e
+ * repetida a cada 20s: espera 10 min (o "Sincronizar agora" manual ignora a espera).
+ */
+export async function coletarFonteRss(
+  fonte: Fonte,
+  opcoes: { ignorarEspera?: boolean } = {}
+): Promise<ResultadoColeta> {
+  const base: ResultadoColeta = {
+    fonte_id: fonte.id,
+    fonte_nome: fonte.nome,
+    lidas: 0,
+    novas: 0,
+    duplicadas: 0,
+    filtradas: 0,
+  };
+  if (!opcoes.ignorarEspera && fonte.ultimo_erro && fonte.ultimo_erro_em) {
+    const desde = Date.now() - Date.parse(fonte.ultimo_erro_em);
+    if (desde >= 0 && desde < ESPERA_APOS_ERRO_MS) return { ...base, erro: fonte.ultimo_erro, pulada: true };
+  }
+
+  let res: ResultadoColeta;
+  try {
+    res = await coletarFonteInterna(fonte);
+  } catch (e) {
+    res = { ...base, erro: e instanceof Error ? e.message : "Erro inesperado na coleta." };
+  }
+
+  try {
+    const db = getDb();
+    if (res.erro) {
+      if (fonte.ultimo_erro !== res.erro) console.error(`[fonte] ${fonte.nome}: ${res.erro}`);
+      db.prepare("UPDATE fontes SET ultimo_erro = ?, ultimo_erro_em = ? WHERE id = ?").run(
+        res.erro.slice(0, 300),
+        new Date().toISOString(),
+        fonte.id
+      );
+    } else if (fonte.ultimo_erro) {
+      db.prepare("UPDATE fontes SET ultimo_erro = '', ultimo_erro_em = NULL WHERE id = ?").run(fonte.id);
+    }
+  } catch {
+    /* sem poder gravar o erro, a coleta segue */
+  }
+  return res;
+}
+
+async function coletarFonteInterna(fonte: Fonte): Promise<ResultadoColeta> {
   const db = getDb();
   const res: ResultadoColeta = {
     fonte_id: fonte.id,
