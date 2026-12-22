@@ -30,6 +30,8 @@ export async function POST(req: Request) {
     disparar?: boolean;
     origem_label?: string;
     imagem_url?: string;
+    /** A extensao ja leu titulo, preco e foto na pagina aberta: o servidor nao busca a loja. */
+    pagina_lida_no_navegador?: boolean;
     criado_em?: string;
   };
 
@@ -50,7 +52,7 @@ export async function POST(req: Request) {
   const origemLabel = (body.origem_label || "").trim() || "API / Extensao";
   // Mensagem espelhada de grupo/canal: a foto que veio junto e a do grupo, nao a do produto
   const espelhada = /^(WhatsApp|Telegram) · /.test(origemLabel);
-  const parseada = await parsearTextoOferta(body.texto, marca, espelhada);
+  const parseada = await parsearTextoOferta(body.texto, marca, espelhada, body.pagina_lida_no_navegador === true);
   if (jaExisteRecente(parseada.hash_dedup)) {
     return NextResponse.json({ duplicada: true, parseada }, { status: 409 });
   }
