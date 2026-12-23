@@ -4,6 +4,7 @@ import { FONTES_GERAIS, NICHOS, NICHOS_POR_ID, classificarNichos, lerListaNichos
 import { dentroDaJanela, dispararOfertaEmGrupos, inicioDoDiaISO } from "./disparador";
 import { notaOferta, type DadosNota } from "./nota-oferta";
 import { lerRegrasRedes, type RegrasRedes } from "./regras-redes";
+import { avisoLimiteDiario, avisoRede, type AvisoTrava } from "./travas-estado";
 
 /** Canais das outras redes entram na esteira como "buffer:<id do canal>" (ver lib/buffer). */
 const PREFIXO_REDE = "buffer:";
@@ -711,6 +712,47 @@ export async function enviarDoGrupo(
 let rodadaEmAndamento = false;
 
 /** Roda sozinho no servidor: tria todos os grupos e manda nos automaticos quando der a hora de cada um. */
+/** Travas que estao paradas agora: limite do dia e "posts por dia" das redes. */
+export function avisosDasTravas(): AvisoTrava[] {
+  const db = getDbGrupos();
+  const cfg = getConfigOperacao();
+  const inicioHoje = inicioDoDiaISO();
+  const contar = (jid?: string) =>
+    (
+      db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM envios WHERE status IN ('enviado', 'simulado') AND criado_em >= ?${jid ? " AND destino = ?" : ""}`
+        )
+        .get(...(jid ? [inicioHoje, jid] : [inicioHoje])) as { n: number }
+    ).n;
+  const avisos: AvisoTrava[] = [];
+  const limite = avisoLimiteDiario(contar(), cfg.limite_diario, cfg.horario_inicio);
+  if (limite) avisos.push(limite);
+  const regras = lerRegrasRedes();
+  if (regras.limite_dia > 0) {
+    for (const g of listarGrupos()) {
+      if (!g.ativo || !ehDestinoRede(g.jid)) continue;
+      const aviso = avisoRede(g.jid, g.nome, contar(g.jid), regras.limite_dia);
+      if (aviso) avisos.push(aviso);
+    }
+  }
+  return avisos;
+}
+
+/** Escreve no log cada trava parada uma vez por dia (a rodada roda a cada 20s). */
+const travasJaAvisadas = new Set<string>();
+function registrarTravasNoLog() {
+  const dia = inicioDoDiaISO();
+  for (const aviso of avisosDasTravas()) {
+    const chave = `${dia}|${aviso.id}`;
+    if (travasJaAvisadas.has(chave)) continue;
+    travasJaAvisadas.add(chave);
+    console.log(`[trava] ${aviso.titulo} ${aviso.detalhe}`);
+  }
+  // Nao deixa o conjunto crescer: so o dia de hoje importa
+  for (const chave of travasJaAvisadas) if (!chave.startsWith(`${dia}|`)) travasJaAvisadas.delete(chave);
+}
+
 export async function rodadaDeEnvios(): Promise<{ postadas: number; notas: string[] }> {
   if (rodadaEmAndamento) return { postadas: 0, notas: [] };
   rodadaEmAndamento = true;
@@ -724,6 +766,11 @@ export async function rodadaDeEnvios(): Promise<{ postadas: number; notas: strin
       /* segue a rodada */
     }
     triarTodos();
+    try {
+      registrarTravasNoLog();
+    } catch {
+      /* o aviso e so informativo: nao pode travar a rodada */
+    }
     for (const g of listarGrupos()) {
       if (!g.ativo || g.modo !== "auto") continue;
       const ultimo = g.ultimo_envio ? Date.parse(g.ultimo_envio) : 0;

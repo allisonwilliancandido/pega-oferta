@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Gaveta } from "@/components/ui/gaveta";
 import { ComoFunciona, type GrupoCadastrado } from "@/components/central-grupos";
 import { EsteiraUnica } from "@/components/esteira-unica";
+import { AvisoTravas } from "@/components/aviso-travas";
 import {
   ArrowRight,
   Check,
@@ -398,6 +399,8 @@ export default function FilaPage() {
           </>
         }
       />
+
+      <AvisoTravas />
 
       {aviso && (
         <div className="flex items-center gap-2 rounded-[12px] border border-ok/30 bg-ok-suave px-4 py-3 text-sm font-medium text-ok">

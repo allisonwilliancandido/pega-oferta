@@ -33,6 +33,7 @@ export function HeroDecisoes({
   const atual = decisoes[Math.min(indice, Math.max(0, total - 1))];
 
   const pct = Math.min(100, Math.round((enviosHoje / Math.max(1, limiteDiario)) * 100));
+  const limiteAtingido = enviosHoje >= limiteDiario;
   const raio = 23;
   const circunferencia = 2 * Math.PI * raio;
   const offset = circunferencia - (pct / 100) * circunferencia;
@@ -86,7 +87,7 @@ export function HeroDecisoes({
                   cy="28"
                   r={raio}
                   fill="none"
-                  stroke="#FFFFFF"
+                  stroke={limiteAtingido ? "#FFD54A" : "#FFFFFF"}
                   strokeWidth="4.5"
                   strokeLinecap="round"
                   strokeDasharray={circunferencia}
@@ -99,10 +100,12 @@ export function HeroDecisoes({
             </div>
             <div>
               <p className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-white/75">
-                HOJE
+                {limiteAtingido ? "HOJE · LIMITE ATINGIDO" : "HOJE"}
               </p>
               <p className="num text-[13.5px] font-semibold text-white">
-                {enviosHoje} de {limiteDiario} disparos feitos
+                {limiteAtingido
+                  ? `${enviosHoje} de ${limiteDiario}: envios parados até amanhã`
+                  : `${enviosHoje} de ${limiteDiario} disparos feitos`}
               </p>
             </div>
           </div>

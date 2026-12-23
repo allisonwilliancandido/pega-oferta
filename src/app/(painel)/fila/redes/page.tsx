@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
+import { AvisoTravas } from "@/components/aviso-travas";
 import { botao, botaoForte, reais } from "@/components/redes/comum";
 
 type Nivel = "tudo" | "boas" | "bombas" | "personalizado";
@@ -239,6 +240,8 @@ export default function RegrasDasRedesPage() {
           </Link>
         }
       />
+
+      <AvisoTravas />
 
       {aviso && (
         <div role={aviso.ok ? "status" : "alert"} className={`rounded-[12px] px-4 py-3 text-sm font-medium ${aviso.ok ? "bg-ok-suave text-ok" : "bg-erro-suave text-erro"}`}>
