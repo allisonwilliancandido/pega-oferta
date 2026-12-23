@@ -140,6 +140,8 @@ interface MsgCache {
   timestampMs: number;
   /** Mensagem com foto: guardada para baixar a foto so se ela virar oferta. */
   comFoto?: { msg: WAMessage; instanciaId: string };
+  /** Tipos de conteudo da mensagem (so para o log de diagnostico da foto). */
+  tipos?: string;
 }
 
 const logger = pino({ level: "silent" });
@@ -275,7 +277,10 @@ function detectarLojaRapida(texto: string): string {
 
 /** Foto da mensagem do grupo, em base64. "" se nao tiver ou nao der para baixar (midia expirada). */
 async function baixarFotoDaMensagem(item: MsgCache): Promise<string> {
-  if (!item.comFoto) return "";
+  if (!item.comFoto) {
+    console.log(`[foto] ${item.id.slice(-6)} sem foto na mensagem (tipos: ${item.tipos || "?"})`);
+    return "";
+  }
   try {
     const sock = instancias.get(item.comFoto.instanciaId)?.sock;
     const buf = await Promise.race([
@@ -287,8 +292,12 @@ async function baixarFotoDaMensagem(item: MsgCache): Promise<string> {
       ),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), 20_000)),
     ]);
+    if (!buf) console.log(`[foto] ${item.id.slice(-6)} download passou de 20s`);
+    else if (buf.length === 0 || buf.length > 5 * 1024 * 1024) console.log(`[foto] ${item.id.slice(-6)} foto fora do limite (${buf.length} bytes)`);
+    else console.log(`[foto] ${item.id.slice(-6)} baixada (${buf.length} bytes)`);
     return buf && buf.length > 0 && buf.length <= 5 * 1024 * 1024 ? buf.toString("base64") : "";
-  } catch {
+  } catch (e) {
+    console.log(`[foto] ${item.id.slice(-6)} download falhou: ${e instanceof Error ? e.message : String(e)}`);
     return "";
   }
 }
@@ -334,7 +343,9 @@ async function processarMensagemGrupoEspelhado(item: MsgCache) {
         criado_em: criadoEm,
         ...(imagemBase64 ? { imagem_base64: imagemBase64 } : {}),
       }),
-    }).catch(() => {});
+    })
+      .then((r) => console.log(`[foto] ${item.id.slice(-6)} painel respondeu ${r.status} (foto enviada: ${imagemBase64 ? "sim" : "nao"})`))
+      .catch((e) => console.log(`[foto] ${item.id.slice(-6)} painel nao respondeu: ${e instanceof Error ? e.message : String(e)}`));
   }
 
   if (temPistaCupom) {
@@ -709,6 +720,7 @@ async function conectarInstancia(id = "principal", nome?: string) {
           jid,
           texto,
           timestampMs: extrairTimestampMs(msg.messageTimestamp),
+          tipos: Object.keys(msg.message || {}).join(","),
           ...(msg.message?.imageMessage ? { comFoto: { msg, instanciaId: inst.id } } : {}),
         };
         guardarNoHistorico(item);
@@ -750,6 +762,7 @@ async function conectarInstancia(id = "principal", nome?: string) {
           jid,
           texto,
           timestampMs: extrairTimestampMs(msg.messageTimestamp),
+          tipos: Object.keys(msg.message || {}).join(","),
           ...(msg.message?.imageMessage ? { comFoto: { msg, instanciaId: inst.id } } : {}),
         };
         guardarNoHistorico(item);
