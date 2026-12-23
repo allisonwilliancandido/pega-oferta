@@ -24,6 +24,11 @@ export interface CrmContato {
   status: "ativo" | "avisado" | "converteu";
   notas: string;
   criado_em: string;
+  /** Quando o "anotado, aviso quando chegar" foi enviado (vazio = ainda nao). */
+  confirmado_em?: string;
+  /** Quando o aviso da oferta saiu. Um aviso por pedido. */
+  avisado_em?: string;
+  avisado_oferta_id?: string;
 }
 
 export interface Cupom {
@@ -99,6 +104,17 @@ export function getDbV3() {
     );
     CREATE INDEX IF NOT EXISTS idx_hist_hash ON historico_precos(hash_dedup);
   `);
+
+  for (const coluna of ["confirmado_em", "avisado_em", "avisado_oferta_id"]) {
+    try {
+      db.exec(`ALTER TABLE crm_contatos ADD COLUMN ${coluna} TEXT NOT NULL DEFAULT ''`);
+      // Pedido que ja existia nao recebe "anotado" atrasado nem aviso repetido
+      if (coluna === "confirmado_em") db.exec("UPDATE crm_contatos SET confirmado_em = criado_em");
+      if (coluna === "avisado_em") db.exec("UPDATE crm_contatos SET avisado_em = criado_em WHERE status != 'ativo'");
+    } catch {
+      /* coluna ja existe */
+    }
+  }
 
   seedV3(db);
   inicializadoV3 = true;

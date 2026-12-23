@@ -371,6 +371,21 @@ export async function dispararOferta(
   };
 }
 
+/**
+ * Mesmas travas do checarTravas (limite do dia, janela de horario e intervalo), mas sem gravar nada.
+ * Usada pelos avisos automaticos no privado, que tentam de novo a cada 30s e encheriam o historico.
+ */
+export function motivoTravaSilencioso(): string | null {
+  const cfg = getConfigOperacao();
+  if (contarEnviosHoje() >= cfg.limite_diario) return `Limite diario de ${cfg.limite_diario} envios atingido.`;
+  if (!dentroDaJanela(cfg.horario_inicio, cfg.horario_fim)) {
+    return `Fora da janela de envio (${cfg.horario_inicio}–${cfg.horario_fim}).`;
+  }
+  const falta = segundosParaProximoEnvio(cfg.intervalo_segundos);
+  if (falta > 0) return `Intervalo de ${cfg.intervalo_segundos}s entre envios: faltam ${falta}s.`;
+  return null;
+}
+
 /** Trava anti-ban (limite diario + janela de horario + intervalo entre envios). Devolve o bloqueio ou null. */
 export function checarTravas(ofertaId: string, mensagem: string): ResultadoDisparo | null {
   const db = getDb();

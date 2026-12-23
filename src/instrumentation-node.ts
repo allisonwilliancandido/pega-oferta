@@ -2,6 +2,7 @@ import { tickPilotoAutomatico } from "./lib/automacao";
 import { vigiarConexaoInterrompida } from "./lib/erros-benignos";
 import { getDbGrupos, rodadaDeEnvios } from "./lib/grupos";
 import { religarLinksSemLoja } from "./lib/religar-links";
+import { rodadaVip } from "./lib/vip";
 
 // Servico do WhatsApp parado no meio de um pedido nao deve parecer queda do painel no log
 vigiarConexaoInterrompida();
@@ -17,6 +18,7 @@ const g = globalThis as typeof globalThis & {
   __pilotoTimer?: ReturnType<typeof setInterval>;
   __enviosTimer?: ReturnType<typeof setInterval>;
   __linksTimer?: ReturnType<typeof setInterval>;
+  __vipTimer?: ReturnType<typeof setInterval>;
 };
 
 // Busca de ofertas: no ritmo que a pessoa configurou
@@ -42,4 +44,15 @@ if (!g.__linksTimer) {
   g.__linksTimer = setInterval(() => {
     religarLinksSemLoja().catch(() => {});
   }, 60_000);
+}
+
+// Pedidos VIP: confirma o pedido e avisa no privado quando a oferta aparece (1 mensagem por rodada, com as travas anti-ban)
+if (!g.__vipTimer) {
+  g.__vipTimer = setInterval(() => {
+    rodadaVip()
+      .then((r) => {
+        if (r.enviado) console.log(`[vip] ${r.nota}`);
+      })
+      .catch(() => {});
+  }, 30_000);
 }

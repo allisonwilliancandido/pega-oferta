@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { ofertaServeAoPedido } from "@/lib/casamento";
 import { BarraTopo } from "@/components/layout/barra-topo";
 import { Sidebar } from "@/components/layout/sidebar";
 import { getConfigOperacao, getDb, type Conexao, type Fonte, type Marca, type Oferta } from "@/lib/db";
@@ -56,13 +57,8 @@ export default async function PainelLayout({
     .all() as unknown as CrmContato[];
 
   const desejosMatch = contatos.filter((c) => {
-    const t = c.desejo_produto.trim().toLowerCase();
-    if (!t) return false;
-    return ofertasAtivas.some(
-      (o) =>
-        o.titulo.toLowerCase().includes(t) &&
-        (c.desejo_preco_max <= 0 || (o.preco > 0 && o.preco <= c.desejo_preco_max))
-    );
+    if (!c.desejo_produto.trim()) return false;
+    return ofertasAtivas.some((o) => ofertaServeAoPedido(o, { produto: c.desejo_produto, precoMax: c.desejo_preco_max }));
   }).length;
 
   let waBaileysAtivo = false;

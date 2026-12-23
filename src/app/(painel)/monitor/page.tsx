@@ -27,6 +27,15 @@ interface MonitorPreco {
   ativo: number;
   status: "monitorando" | "alvo_atingido" | "erro";
   ultimo_check: string;
+  contato_id?: string;
+  contato_nome?: string;
+  avisado_em?: string;
+}
+
+interface ContatoVip {
+  id: string;
+  nome: string;
+  telefone: string;
 }
 
 const LOJAS: Record<string, string> = {
@@ -55,13 +64,31 @@ export default function MonitorPage() {
   const [url, setUrl] = useState("");
   const [titulo, setTitulo] = useState("");
   const [precoAlvo, setPrecoAlvo] = useState("");
+  const [contatoId, setContatoId] = useState("");
+  const [contatos, setContatos] = useState<ContatoVip[]>([]);
   const [salvando, setSalvando] = useState(false);
 
   const carregar = useCallback(async () => {
     const res = await fetch("/api/monitor");
     const data = (await res.json()) as { monitores: MonitorPreco[] };
     setMonitores(data.monitores || []);
+    try {
+      const r = await fetch("/api/crm");
+      const c = (await r.json()) as { contatos?: ContatoVip[] };
+      setContatos((c.contatos || []).filter((x) => x.telefone.trim()));
+    } catch {
+      /* sem lista de contatos: o monitor funciona so no painel */
+    }
   }, []);
+
+  async function ligarContato(id: string, contato_id: string) {
+    await fetch("/api/monitor", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, contato_id }),
+    });
+    await carregar();
+  }
 
   useEffect(() => {
     carregar();
@@ -80,12 +107,14 @@ export default function MonitorPage() {
           url: url.trim(),
           titulo: titulo.trim(),
           preco_alvo: Number(precoAlvo.replace(",", ".")),
+          contato_id: contatoId,
         }),
       });
       if (res.ok) {
         setUrl("");
         setTitulo("");
         setPrecoAlvo("");
+        setContatoId("");
         setGavetaAberta(false);
         setAviso("Produto adicionado ao Radar de Preco.");
         await carregar();
@@ -322,6 +351,23 @@ export default function MonitorPage() {
                   </div>
                 </div>
 
+                <div className="mt-3 flex items-center gap-2 text-[11px] text-tinta-3">
+                  <span className="shrink-0">Avisar no WhatsApp de</span>
+                  <select
+                    value={m.contato_id || ""}
+                    onChange={(e) => ligarContato(m.id, e.target.value)}
+                    className="min-w-0 flex-1 rounded-[8px] border border-linha-forte bg-superficie px-2 py-1 text-xs text-tinta outline-none focus:border-fogo"
+                  >
+                    <option value="">ninguém (só no painel)</option>
+                    {contatos.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nome}
+                      </option>
+                    ))}
+                  </select>
+                  {m.contato_id && m.avisado_em ? <span className="shrink-0 font-semibold text-ok">avisado</span> : null}
+                </div>
+
                 <div className="mt-4 flex items-center justify-between gap-2 border-t border-linha pt-3">
                   <div className="flex items-center gap-1.5">
                     <button
@@ -394,6 +440,27 @@ export default function MonitorPage() {
               placeholder="Ex: 249,90"
               className="num w-full rounded-[10px] border border-linha-forte bg-superficie px-3 py-2.5 text-sm text-tinta outline-none focus:border-fogo"
             />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-tinta-2">
+              Avisar no WhatsApp de (opcional)
+            </label>
+            <select
+              value={contatoId}
+              onChange={(e) => setContatoId(e.target.value)}
+              className="w-full rounded-[10px] border border-linha-forte bg-superficie px-3 py-2.5 text-sm text-tinta outline-none focus:border-fogo"
+            >
+              <option value="">Ninguém (só aparece no painel)</option>
+              {contatos.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nome}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-[11px] text-tinta-3">
+              Um aviso só, no privado, quando o preço chegar no alvo. Contatos vêm de Pedidos VIP.
+            </p>
           </div>
 
           <div>

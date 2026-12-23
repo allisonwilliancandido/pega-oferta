@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { gerarId, type Oferta } from "@/lib/db";
 import { getDbV3, type CrmContato } from "@/lib/db-v3";
+import { ofertaServeAoPedido } from "@/lib/casamento";
 
 export async function GET() {
   const db = getDbV3();
@@ -15,14 +16,8 @@ export async function GET() {
     .all() as unknown as Oferta[];
 
   const enriquecidos = contatos.map((c) => {
-    const termo = c.desejo_produto.trim().toLowerCase();
-    const matches = termo
-      ? ofertasAtivas.filter((o) => {
-          const bateNome = o.titulo.toLowerCase().includes(termo);
-          const batePreco =
-            c.desejo_preco_max <= 0 || (o.preco > 0 && o.preco <= c.desejo_preco_max);
-          return bateNome && batePreco;
-        })
+    const matches = c.desejo_produto.trim()
+      ? ofertasAtivas.filter((o) => ofertaServeAoPedido(o, { produto: c.desejo_produto, precoMax: c.desejo_preco_max }))
       : [];
     return { ...c, ofertas_match: matches.slice(0, 3) };
   });
@@ -64,6 +59,10 @@ export async function PATCH(req: Request) {
 
   if (body.status) {
     db.prepare("UPDATE crm_contatos SET status = ? WHERE id = ?").run(body.status, body.id);
+    // Voltou para "ativo" na mao: vale um novo aviso automatico
+    if (body.status === "ativo") {
+      db.prepare("UPDATE crm_contatos SET avisado_em = '', avisado_oferta_id = '' WHERE id = ?").run(body.id);
+    }
   }
   if (typeof body.notas === "string") {
     db.prepare("UPDATE crm_contatos SET notas = ? WHERE id = ?").run(body.notas, body.id);

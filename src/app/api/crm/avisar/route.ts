@@ -1,28 +1,13 @@
-import { NextResponse } from "next/server";
 import { fotoParaWhatsapp } from "@/lib/fotos-locais";
+import { NextResponse } from "next/server";
 import type { Marca, Oferta } from "@/lib/db";
 import { getDbV3, type CrmContato } from "@/lib/db-v3";
 import { emModoTeste, motivoBloqueioLink, MSG_MODO_TESTE } from "@/lib/disparador";
 import { cabecalhosWhatsapp } from "@/lib/segredo-interno";
+import { normalizarTelefone, textoAvisoVip } from "@/lib/vip";
 
 export const dynamic = "force-dynamic";
 const WA_URL = (process.env.WHATSAPP_URL || "http://127.0.0.1:4320").replace(/\/+$/, "");
-
-function textoDoAviso(contato: CrmContato, oferta: Oferta): string {
-  const primeiroNome = contato.nome.trim().split(/\s+/)[0] || "";
-  const preco = oferta.preco > 0 ? `R$ ${oferta.preco.toFixed(2).replace(".", ",")}` : "";
-  return [
-    `Oi${primeiroNome ? `, ${primeiroNome}` : ""}! Apareceu o que você pediu:`,
-    "",
-    `*${oferta.titulo}*`,
-    preco ? `💰 ${preco}` : null,
-    oferta.cupom ? `🎟️ Cupom: ${oferta.cupom}` : null,
-    "",
-    `🛒 ${oferta.url_afiliado}`,
-  ]
-    .filter((l): l is string => l !== null)
-    .join("\n");
-}
 
 /**
  * Avisa um contato dos Pedidos VIP no privado.
@@ -53,15 +38,11 @@ export async function POST(req: Request) {
     const bloqueio = motivoBloqueioLink(oferta, marca);
     if (bloqueio) return NextResponse.json({ ok: false, erro: bloqueio }, { status: 422 });
     telefone = telefone || contato.telefone.trim();
-    texto = texto || textoDoAviso(contato, oferta);
+    texto = texto || textoAvisoVip(contato, oferta);
     imagem = imagem || oferta.imagem_url || "";
   }
 
-  // Numero brasileiro digitado sem o 55 (ex.: 11999998888) ia pra um numero que nao existe
-  if (telefone && !telefone.includes("@")) {
-    const digitos = telefone.replace(/\D/g, "");
-    telefone = digitos.length === 10 || digitos.length === 11 ? `55${digitos}` : digitos;
-  }
+  telefone = normalizarTelefone(telefone);
   if (!telefone) {
     return NextResponse.json(
       { ok: false, erro: "Esse contato não tem telefone. Cadastre o WhatsApp dele em Pedidos VIP." },

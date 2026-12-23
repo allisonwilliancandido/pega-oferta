@@ -58,6 +58,7 @@ export default function CrmPage() {
   const [gaveta, setGaveta] = useState(false);
   const [enviandoId, setEnviandoId] = useState<string | null>(null);
   const [avisoEnvio, setAvisoEnvio] = useState<string | null>(null);
+  const [cfgVip, setCfgVip] = useState<{ aviso_auto: boolean; confirmacao_auto: boolean } | null>(null);
   const [nome, setNome] = useState("");
   const [telefone, setTelefone] = useState("");
   const [tags, setTags] = useState("");
@@ -73,7 +74,21 @@ export default function CrmPage() {
 
   useEffect(() => {
     carregar();
+    fetch("/api/crm/config")
+      .then((r) => r.json())
+      .then((d: { config?: { aviso_auto: boolean; confirmacao_auto: boolean } }) => setCfgVip(d.config || null))
+      .catch(() => {});
   }, [carregar]);
+
+  async function mudarCfgVip(parcial: { aviso_auto?: boolean; confirmacao_auto?: boolean }) {
+    const res = await fetch("/api/crm/config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(parcial),
+    });
+    const d = (await res.json().catch(() => ({}))) as { config?: { aviso_auto: boolean; confirmacao_auto: boolean } };
+    if (d.config) setCfgVip(d.config);
+  }
 
   async function adicionar(e: React.FormEvent) {
     e.preventDefault();
@@ -168,6 +183,42 @@ export default function CrmPage() {
         <div className="flex items-center gap-2 rounded-[12px] border border-ok/30 bg-ok-suave px-4 py-3 text-sm font-medium text-ok">
           <Check className="h-4 w-4 shrink-0" />
           <span>{avisoEnvio}</span>
+        </div>
+      )}
+
+      {cfgVip && (
+        <div className="caixa space-y-3 p-4">
+          <div className="text-sm font-semibold text-tinta">Automático no privado</div>
+          {(
+            [
+              {
+                chave: "confirmacao_auto",
+                titulo: "Responder “anotado” quando o pedido chega",
+                texto: "Só para quem pede pelo WhatsApp. Uma vez por pedido.",
+              },
+              {
+                chave: "aviso_auto",
+                titulo: "Avisar sozinho quando a oferta aparecer",
+                texto: "Um aviso por pedido, com a sua tag. Vale também para o Monitor de preço ligado a um contato.",
+              },
+            ] as const
+          ).map((o) => (
+            <label key={o.chave} className="flex cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                checked={cfgVip[o.chave]}
+                onChange={(e) => mudarCfgVip({ [o.chave]: e.target.checked })}
+                className="mt-1 h-4 w-4 accent-[var(--cor-acao,#F06526)]"
+              />
+              <span>
+                <span className="block text-sm font-medium text-tinta">{o.titulo}</span>
+                <span className="block text-xs text-tinta-3">{o.texto}</span>
+              </span>
+            </label>
+          ))}
+          <p className="text-[11px] text-tinta-3">
+            Entra nas mesmas travas dos grupos: limite por dia, horário e intervalo entre envios. No modo teste fica parado.
+          </p>
         </div>
       )}
 

@@ -12,6 +12,8 @@ const criarSchema = z.object({
   titulo: z.string().optional().default(""),
   preco_alvo: z.coerce.number().min(1),
   preco_atual: z.coerce.number().optional().default(0),
+  /** Pedido VIP que recebe o aviso no WhatsApp quando o preco chegar no alvo. */
+  contato_id: z.string().optional().default(""),
 });
 
 export async function GET() {
@@ -19,8 +21,10 @@ export async function GET() {
   const rows = db
     .prepare("SELECT * FROM monitores_preco ORDER BY CASE status WHEN 'alvo_atingido' THEN 0 ELSE 1 END, criado_em DESC")
     .all() as unknown as MonitorPreco[];
+  const contatos = db.prepare("SELECT id, nome FROM crm_contatos").all() as unknown as Array<{ id: string; nome: string }>;
+  const nomes = new Map(contatos.map((c) => [c.id, c.nome]));
   return NextResponse.json({
-    monitores: rows.map((r) => ({ ...r })),
+    monitores: rows.map((r) => ({ ...r, contato_nome: r.contato_id ? nomes.get(r.contato_id) || "" : "" })),
   });
 }
 
@@ -33,6 +37,10 @@ export async function POST(req: Request) {
 
   const db = getDbV4();
   const { url, preco_alvo } = parsed.data;
+  const contatoId = parsed.data.contato_id.trim();
+  if (contatoId && !db.prepare("SELECT 1 FROM crm_contatos WHERE id = ?").get(contatoId)) {
+    return NextResponse.json({ erro: "Contato do Pedido VIP nao encontrado." }, { status: 400 });
+  }
   const loja = detectarLoja(url);
   const meta = await extrairMetadadosUrl(url);
 
@@ -45,12 +53,25 @@ export async function POST(req: Request) {
 
   db.prepare(`
     INSERT INTO monitores_preco
-      (id, titulo, url, loja, imagem_url, preco_atual, preco_alvo, menor_preco, ativo, status, ultimo_check, criado_em)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
-  `).run(id, titulo, url, loja, meta.imagemUrl, precoAtual, preco_alvo, menorPreco, status, agora, agora);
+      (id, titulo, url, loja, imagem_url, preco_atual, preco_alvo, menor_preco, ativo, status, ultimo_check, criado_em, contato_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
+  `).run(id, titulo, url, loja, meta.imagemUrl, precoAtual, preco_alvo, menorPreco, status, agora, agora, contatoId);
 
   const criado = db.prepare("SELECT * FROM monitores_preco WHERE id = ?").get(id) as unknown as MonitorPreco;
   return NextResponse.json({ monitor: { ...criado } }, { status: 201 });
+}
+
+/** Liga (ou desliga, com contato_id vazio) o monitor a um Pedido VIP. Ligar de novo libera um novo aviso. */
+export async function PATCH(req: Request) {
+  const body = (await req.json().catch(() => ({}))) as { id?: string; contato_id?: string };
+  if (!body.id) return NextResponse.json({ erro: "ID obrigatorio" }, { status: 400 });
+  const db = getDbV4();
+  const contatoId = (body.contato_id || "").trim();
+  if (contatoId && !db.prepare("SELECT 1 FROM crm_contatos WHERE id = ?").get(contatoId)) {
+    return NextResponse.json({ erro: "Contato do Pedido VIP nao encontrado." }, { status: 400 });
+  }
+  db.prepare("UPDATE monitores_preco SET contato_id = ?, avisado_em = '' WHERE id = ?").run(contatoId, body.id);
+  return NextResponse.json({ ok: true });
 }
 
 export async function DELETE(req: Request) {

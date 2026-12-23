@@ -25,6 +25,10 @@ export interface MonitorPreco {
   status: "monitorando" | "alvo_atingido" | "erro";
   ultimo_check: string;
   criado_em: string;
+  /** Pedido VIP (crm_contatos.id) que quer ser avisado quando o alvo chegar. Vazio = so painel. */
+  contato_id?: string;
+  /** Quando o aviso desse monitor saiu para o contato. */
+  avisado_em?: string;
 }
 
 export interface AutomacaoLog {
@@ -83,6 +87,13 @@ export function getDbV4() {
     );
   `);
 
+  for (const coluna of ["contato_id", "avisado_em"]) {
+    try {
+      db.exec(`ALTER TABLE monitores_preco ADD COLUMN ${coluna} TEXT NOT NULL DEFAULT ''`);
+    } catch {
+      /* coluna ja existe */
+    }
+  }
   try {
     db.exec("ALTER TABLE ofertas ADD COLUMN origem_label TEXT NOT NULL DEFAULT ''");
   } catch {

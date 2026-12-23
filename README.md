@@ -10,6 +10,14 @@
 <p align="center">Grupo de ofertas no piloto automático: garimpa, troca o link pela sua tag e dispara no WhatsApp.</p>
 
 
+## 🔔 Pedidos VIP no automático (novo)
+
+- ✅ **Confirmação:** quem pede no seu privado ("quero air fryer até 300") recebe "Anotado, vou te avisar". Uma vez por pedido, só para quem pediu pelo WhatsApp.
+- ✅ **Aviso sozinho:** quando aparece uma oferta que combina, o contato é avisado no privado, com a **sua** tag e a foto. Um aviso por pedido; pedido novo vale um aviso novo.
+- ✅ **Mesmas travas dos grupos:** limite por dia, janela de horário e intervalo entre envios. No modo teste fica parado. Dois interruptores em **Pedidos VIP** ligam e desligam cada parte.
+- ✅ **Monitor de preço ligado ao contato:** ao cadastrar o monitor, escolha quem recebe o aviso quando o preço chegar no alvo (um aviso só). O monitor continua checado pelo Piloto Automático.
+- ✅ **Casamento melhor:** sem acento ou maiúscula, "airfryer" = "air fryer", "128gb" = "128 gb", plural, erro de 1 letra em palavra longa. Modelo e número exigem palavra inteira: "iphone 15" não casa com "iphone 150".
+
 ## 📸 Foto do produto, WhatsApp sempre conectado e preço com frete (v1.4.1)
 
 - 📸 **Oferta de canal do Telegram e de grupo do WhatsApp sai com a foto do produto**, não mais com a arte ou o logo do grupo. A foto vem da página do produto na loja:

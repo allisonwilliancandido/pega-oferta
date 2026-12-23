@@ -1,4 +1,5 @@
 import { inicioDoDiaISO } from "@/lib/disparador";
+import { ofertaServeAoPedido } from "@/lib/casamento";
 import Link from "next/link";
 import { getConfigOperacao, getDb, type Conexao, type Fonte, type Marca, type Oferta } from "@/lib/db";
 import { getDbV3, type CrmContato } from "@/lib/db-v3";
@@ -96,13 +97,8 @@ export default async function InicioPage() {
     .prepare("SELECT * FROM crm_contatos WHERE status != 'converteu'")
     .all() as unknown as CrmContato[];
   const desejosMatch = contatos.filter((c) => {
-    const t = c.desejo_produto.trim().toLowerCase();
-    if (!t) return false;
-    return ofertas.some(
-      (o) =>
-        o.titulo.toLowerCase().includes(t) &&
-        (c.desejo_preco_max <= 0 || (o.preco > 0 && o.preco <= c.desejo_preco_max))
-    );
+    if (!c.desejo_produto.trim()) return false;
+    return ofertas.some((o) => ofertaServeAoPedido(o, { produto: c.desejo_produto, precoMax: c.desejo_preco_max }));
   }).length;
 
   // Monitores de preço que atingiram alvo
