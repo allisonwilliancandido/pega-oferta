@@ -52,13 +52,21 @@ function brl(v: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(v);
 }
 
+interface CfgVip {
+  aviso_auto: boolean;
+  confirmacao_auto: boolean;
+  intervalo_segundos: number;
+}
+
 export default function CrmPage() {
   const [contatos, setContatos] = useState<CrmContato[]>([]);
   const [filtro, setFiltro] = useState("todos");
   const [gaveta, setGaveta] = useState(false);
   const [enviandoId, setEnviandoId] = useState<string | null>(null);
   const [avisoEnvio, setAvisoEnvio] = useState<string | null>(null);
-  const [cfgVip, setCfgVip] = useState<{ aviso_auto: boolean; confirmacao_auto: boolean } | null>(null);
+  const [cfgVip, setCfgVip] = useState<CfgVip | null>(null);
+  const [intervaloVip, setIntervaloVip] = useState("");
+  const [erroCfgVip, setErroCfgVip] = useState<string | null>(null);
   const [nome, setNome] = useState("");
   const [telefone, setTelefone] = useState("");
   const [tags, setTags] = useState("");
@@ -76,18 +84,43 @@ export default function CrmPage() {
     carregar();
     fetch("/api/crm/config")
       .then((r) => r.json())
-      .then((d: { config?: { aviso_auto: boolean; confirmacao_auto: boolean } }) => setCfgVip(d.config || null))
+      .then((d: { config?: CfgVip }) => {
+        setCfgVip(d.config || null);
+        if (d.config) setIntervaloVip(String(d.config.intervalo_segundos));
+      })
       .catch(() => {});
   }, [carregar]);
 
-  async function mudarCfgVip(parcial: { aviso_auto?: boolean; confirmacao_auto?: boolean }) {
+  async function mudarCfgVip(parcial: Partial<CfgVip>) {
+    setErroCfgVip(null);
     const res = await fetch("/api/crm/config", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(parcial),
     });
-    const d = (await res.json().catch(() => ({}))) as { config?: { aviso_auto: boolean; confirmacao_auto: boolean } };
-    if (d.config) setCfgVip(d.config);
+    const d = (await res.json().catch(() => ({}))) as { config?: CfgVip; erro?: string };
+    if (!res.ok) {
+      setErroCfgVip(d.erro || "Não foi possível salvar.");
+      return;
+    }
+    if (d.config) {
+      setCfgVip(d.config);
+      setIntervaloVip(String(d.config.intervalo_segundos));
+    }
+  }
+
+  function salvarIntervaloVip() {
+    const texto = intervaloVip.trim();
+    const n = Number(texto);
+    if (texto === "" || !Number.isInteger(n) || n < 0 || n > 3600) {
+      setErroCfgVip("Use um número inteiro de 0 a 3600 segundos.");
+      return;
+    }
+    if (cfgVip && n === cfgVip.intervalo_segundos) {
+      setErroCfgVip(null);
+      return;
+    }
+    mudarCfgVip({ intervalo_segundos: n });
   }
 
   async function adicionar(e: React.FormEvent) {
@@ -216,8 +249,35 @@ export default function CrmPage() {
               </span>
             </label>
           ))}
+          <div className="border-t border-linha pt-3">
+            <label className="block text-sm font-medium text-tinta" htmlFor="vip-intervalo">
+              Intervalo entre mensagens do VIP
+            </label>
+            <div className="mt-1 flex items-center gap-2">
+              <input
+                id="vip-intervalo"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={3600}
+                step={1}
+                value={intervaloVip}
+                onChange={(e) => setIntervaloVip(e.target.value)}
+                onBlur={salvarIntervaloVip}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                }}
+                className="h-9 w-24 rounded-[10px] border border-linha bg-transparent px-3 text-sm text-tinta"
+              />
+              <span className="text-xs text-tinta-3">segundos</span>
+            </div>
+            <span className="mt-1 block text-xs text-tinta-3">
+              Vale só para as respostas e avisos no privado, e não usa o intervalo global dos grupos. Use 0 para sem espera.
+            </span>
+            {erroCfgVip && <span className="mt-1 block text-xs font-medium text-erro">{erroCfgVip}</span>}
+          </div>
           <p className="text-[11px] text-tinta-3">
-            Entra nas mesmas travas dos grupos: limite por dia, horário e intervalo entre envios. No modo teste fica parado.
+            O limite por dia e o horário de envio continuam valendo para o VIP. No modo teste fica parado.
           </p>
         </div>
       )}

@@ -1,15 +1,16 @@
 import { gerarId, getDb, getConfigOperacao, type Marca, type Oferta } from "./db";
 import { getDbV3, type CrmContato } from "./db-v3";
 import type { MonitorPreco } from "./db-v4";
-import { emModoTeste, motivoBloqueioLink, motivoTravaSilencioso } from "./disparador";
+import { emModoTeste, motivoBloqueioLink, motivoTravaVip } from "./disparador";
 import { fotoParaWhatsapp } from "./fotos-locais";
+import { normalizarIntervaloVip } from "./intervalo-vip";
 import { ofertaServeAoPedido } from "./casamento";
 import { cabecalhosWhatsapp } from "./segredo-interno";
 
 /**
  * Pedidos VIP no automatico: confirma o pedido ("anotado") e avisa quando a oferta aparece.
  * Tudo sai no privado pelo WhatsApp e entra nas mesmas travas anti-ban dos grupos
- * (limite do dia, janela de horario, intervalo entre envios). Um aviso por pedido.
+ * (limite do dia e janela de horario; o intervalo entre mensagens e proprio do VIP). Um aviso por pedido.
  */
 
 const WA_URL = (process.env.WHATSAPP_URL || "http://127.0.0.1:4320").replace(/\/+$/, "");
@@ -19,6 +20,8 @@ export interface ConfigVip {
   aviso_auto: boolean;
   /** Responde "anotado" quando o pedido chega pelo WhatsApp. */
   confirmacao_auto: boolean;
+  /** Segundos entre uma mensagem VIP e a proxima (so no privado; nao usa o intervalo global). */
+  intervalo_segundos: number;
 }
 
 function lerCfg(chave: string, padrao: string): string {
@@ -30,6 +33,7 @@ export function getConfigVip(): ConfigVip {
   return {
     aviso_auto: lerCfg("vip_aviso_auto", "true") !== "false",
     confirmacao_auto: lerCfg("vip_confirmacao_auto", "true") !== "false",
+    intervalo_segundos: normalizarIntervaloVip(lerCfg("vip_intervalo_segundos", "")),
   };
 }
 
@@ -40,6 +44,9 @@ export function salvarConfigVip(parcial: Partial<ConfigVip>): ConfigVip {
   );
   if (parcial.aviso_auto !== undefined) grava.run("vip_aviso_auto", String(Boolean(parcial.aviso_auto)));
   if (parcial.confirmacao_auto !== undefined) grava.run("vip_confirmacao_auto", String(Boolean(parcial.confirmacao_auto)));
+  if (parcial.intervalo_segundos !== undefined) {
+    grava.run("vip_intervalo_segundos", String(normalizarIntervaloVip(parcial.intervalo_segundos)));
+  }
   return getConfigVip();
 }
 
@@ -108,7 +115,7 @@ export async function enviarPrivado(opts: {
   if (emModoTeste()) return { ok: false, adiado: true, detalhe: "Modo teste ativo: aviso VIP automatico fica parado." };
   const telefone = normalizarTelefone(opts.telefone);
   if (!telefone) return { ok: false, detalhe: "Contato sem telefone." };
-  const trava = motivoTravaSilencioso();
+  const trava = motivoTravaVip(getConfigVip().intervalo_segundos);
   if (trava) return { ok: false, adiado: true, detalhe: trava };
 
   const db = getDb();
@@ -202,7 +209,7 @@ export async function rodadaVip(): Promise<{ enviado: boolean; nota: string }> {
     if (emModoTeste()) return { enviado: false, nota: "modo teste" };
     const cfg = getConfigVip();
     if (!cfg.aviso_auto && !cfg.confirmacao_auto) return { enviado: false, nota: "desligado" };
-    if (motivoTravaSilencioso()) return { enviado: false, nota: "travas" };
+    if (motivoTravaVip(cfg.intervalo_segundos)) return { enviado: false, nota: "travas" };
 
     const db = getDbV3();
 

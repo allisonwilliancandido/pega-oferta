@@ -7,6 +7,7 @@ import {
   type Marca,
   type Oferta,
 } from "./db";
+import { segundosQueFaltam } from "./intervalo-vip";
 import { formatarMensagemOferta } from "./parser";
 import { linkDoDestino } from "./rastreio";
 import { EnderecoBloqueado, fetchConexao } from "./rede-segura";
@@ -107,13 +108,20 @@ function contarEnviosHoje(): number {
 /** Segundos que ainda faltam para respeitar o intervalo minimo entre envios (0 = pode enviar). */
 function segundosParaProximoEnvio(intervaloSeg: number): number {
   if (!(intervaloSeg > 0)) return 0;
+  // Os envios VIP no privado tem intervalo proprio e nao seguram os posts de grupo/story
   const row = getDb()
-    .prepare("SELECT MAX(criado_em) as ultimo FROM envios WHERE status IN ('enviado', 'simulado')")
+    .prepare("SELECT MAX(criado_em) as ultimo FROM envios WHERE status IN ('enviado', 'simulado') AND canal != 'vip'")
     .get() as { ultimo: string | null };
-  const ultimo = row?.ultimo ? Date.parse(row.ultimo) : 0;
-  if (!ultimo) return 0;
-  const falta = intervaloSeg * 1000 - (Date.now() - ultimo);
-  return falta > 0 ? Math.ceil(falta / 1000) : 0;
+  return segundosQueFaltam(row?.ultimo ? Date.parse(row.ultimo) : 0, Date.now(), intervaloSeg);
+}
+
+/** Segundos que faltam para o proximo envio VIP (conta so a partir do ultimo envio VIP). */
+function segundosParaProximoVip(intervaloSeg: number): number {
+  if (!(intervaloSeg > 0)) return 0;
+  const row = getDb()
+    .prepare("SELECT MAX(criado_em) as ultimo FROM envios WHERE status IN ('enviado', 'simulado') AND canal = 'vip'")
+    .get() as { ultimo: string | null };
+  return segundosQueFaltam(row?.ultimo ? Date.parse(row.ultimo) : 0, Date.now(), intervaloSeg);
 }
 
 async function enviarParaConexao(
@@ -383,6 +391,21 @@ export function motivoTravaSilencioso(): string | null {
   }
   const falta = segundosParaProximoEnvio(cfg.intervalo_segundos);
   if (falta > 0) return `Intervalo de ${cfg.intervalo_segundos}s entre envios: faltam ${falta}s.`;
+  return null;
+}
+
+/**
+ * Travas dos envios VIP no privado: limite do dia e janela de horario (os mesmos dos grupos),
+ * mas com o intervalo proprio do VIP no lugar do intervalo global.
+ */
+export function motivoTravaVip(intervaloVipSeg: number): string | null {
+  const cfg = getConfigOperacao();
+  if (contarEnviosHoje() >= cfg.limite_diario) return `Limite diario de ${cfg.limite_diario} envios atingido.`;
+  if (!dentroDaJanela(cfg.horario_inicio, cfg.horario_fim)) {
+    return `Fora da janela de envio (${cfg.horario_inicio}–${cfg.horario_fim}).`;
+  }
+  const falta = segundosParaProximoVip(intervaloVipSeg);
+  if (falta > 0) return `Intervalo VIP de ${intervaloVipSeg}s entre mensagens: faltam ${falta}s.`;
   return null;
 }
 
