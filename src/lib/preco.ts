@@ -95,3 +95,21 @@ export function extrairPrecos(texto: string): {
   const antigo = sorted[sorted.length - 1];
   return comDesconto(preco, antigo > preco && preco >= antigo * 0.1 ? antigo : null);
 }
+
+/** Numero do titulo seguido de unidade: "5200 mAh", "1.400W", "500 Leds". */
+const UNIDADE =
+  "(?:mah|wh|w|watts?|gb|mb|tb|kg|g|mg|ml|l|litros?|mm|cm|m|rpm|btus?|k?hz|v|volts?|leds?|pe[cç]as?|p[cç]s|un|unidades?|l[uú]mens|dpi|mbps|folhas?|fios)";
+
+/**
+ * Preco antigo informado pela fonte (Pechinchou, Promobit), so se der para acreditar nele. Ja veio
+ * "de R$ 5.200" num celular de R$ 879 porque o titulo dizia "Bateria de 5200 mAh". Desconto acima
+ * de 90% segue a mesma regra de extrairPrecos: e outra coisa, nao desconto.
+ */
+export function precoAntigoConfiavel(titulo: string, preco: number, antigo: number | null | undefined): number | null {
+  if (!antigo || preco <= 0 || antigo <= preco || preco < antigo * 0.1) return null;
+  if (Number.isInteger(antigo)) {
+    const numero = String(antigo).replace(/\B(?=(\d{3})+$)/g, "\\.?");
+    if (new RegExp(`(?<![\\d.,])${numero}\\s*${UNIDADE}(?![A-Za-zÀ-ÿ])`, "i").test(titulo || "")) return null;
+  }
+  return antigo;
+}

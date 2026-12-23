@@ -16,6 +16,7 @@ import {
   extrairHashDedup,
   type LojaDetectada,
 } from "./afiliado";
+import { precoAntigoConfiavel } from "./preco";
 import { extrairCupom, extrairPrecos, limparTituloOferta, parsearTextoOferta } from "./parser";
 import { extrairMetadadosUrl, registrarCupomAutomatico } from "./scraper-og";
 import { registrarPrecoHistorico } from "./db-v3";
@@ -364,9 +365,10 @@ async function coletarPromobit(fonte: Fonte, marca: Marca): Promise<ResultadoCol
       const titulo = limparTituloOferta(o.offerTitle || "").slice(0, 140);
       const preco = Number(o.offerPrice) || 0;
       const oldRaw = Number(o.offerOldPrice) || 0;
-      const precoAntigo = oldRaw > preco && preco > 0 ? oldRaw : null;
+      const precoAntigo = precoAntigoConfiavel(titulo, preco, oldRaw);
+      const antigoRecusado = oldRaw > preco && !precoAntigo;
       const descontoPct =
-        o.offerDiscontPercentage && o.offerDiscontPercentage > 0
+        !antigoRecusado && o.offerDiscontPercentage && o.offerDiscontPercentage > 0
           ? Math.round(o.offerDiscontPercentage)
           : precoAntigo && preco > 0
           ? Math.round(((precoAntigo - preco) / precoAntigo) * 100)
@@ -645,7 +647,7 @@ async function coletarPechinchou(fonte: Fonte, marca: Marca): Promise<ResultadoC
           continue;
         }
         const conv = { urlAfiliado: lojaLink.urlAfiliado, loja: lojaLink.loja };
-        const precoAntigo = antigo > preco ? antigo : null;
+        const precoAntigo = precoAntigoConfiavel(titulo, preco, antigo);
         const desconto = precoAntigo ? Math.round(((precoAntigo - preco) / precoAntigo) * 100) : null;
         const cupom =
           (p.coupons || [])
