@@ -142,6 +142,8 @@ interface MsgCache {
   comFoto?: { msg: WAMessage; instanciaId: string };
   /** Tipos de conteudo da mensagem (so para o log de diagnostico da foto). */
   tipos?: string;
+  /** Miniatura da previa do link (mensagem so de texto com link). */
+  miniatura?: Uint8Array;
 }
 
 const logger = pino({ level: "silent" });
@@ -275,11 +277,36 @@ function detectarLojaRapida(texto: string): string {
   return "";
 }
 
+/** Largura e altura de um JPEG (marcador SOF). null se nao for JPEG legivel. */
+function dimensoesJpeg(buf: Uint8Array): { l: number; a: number } | null {
+  if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return null;
+  let i = 2;
+  while (i + 9 < buf.length) {
+    if (buf[i] !== 0xff) { i++; continue; }
+    const marcador = buf[i + 1];
+    if (marcador >= 0xc0 && marcador <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marcador)) {
+      return { a: (buf[i + 5] << 8) | buf[i + 6], l: (buf[i + 7] << 8) | buf[i + 8] };
+    }
+    i += 2 + ((buf[i + 2] << 8) | buf[i + 3]);
+  }
+  return null;
+}
+
+/** Miniaturas menores que isso ficam borradas no post: so conta a que tiver o lado maior acima. */
+const MINIATURA_MIN_PX = 200;
+
 /** Foto da mensagem do grupo, em base64. "" se nao tiver ou nao der para baixar (midia expirada). */
 async function baixarFotoDaMensagem(item: MsgCache): Promise<string> {
   if (!item.comFoto) {
-    console.log(`[foto] ${item.id.slice(-6)} sem foto na mensagem (tipos: ${item.tipos || "?"})`);
-    return "";
+    const mini = item.miniatura;
+    const dim = mini ? dimensoesJpeg(mini) : null;
+    const lado = dim ? Math.max(dim.l, dim.a) : 0;
+    const usa = Boolean(mini && lado >= MINIATURA_MIN_PX);
+    console.log(
+      `[foto] ${item.id.slice(-6)} sem foto anexada (tipos: ${item.tipos || "?"}); miniatura da previa: ` +
+        (mini ? `${mini.length} bytes, ${dim ? `${dim.l}x${dim.a}px` : "nao e JPEG legivel"}, ${usa ? "usada" : `descartada (menor que ${MINIATURA_MIN_PX}px)`}` : "nao veio")
+    );
+    return usa && mini ? Buffer.from(mini).toString("base64") : "";
   }
   try {
     const sock = instancias.get(item.comFoto.instanciaId)?.sock;
@@ -721,6 +748,9 @@ async function conectarInstancia(id = "principal", nome?: string) {
           texto,
           timestampMs: extrairTimestampMs(msg.messageTimestamp),
           tipos: Object.keys(msg.message || {}).join(","),
+          ...(msg.message?.extendedTextMessage?.jpegThumbnail?.length
+            ? { miniatura: msg.message.extendedTextMessage.jpegThumbnail }
+            : {}),
           ...(msg.message?.imageMessage ? { comFoto: { msg, instanciaId: inst.id } } : {}),
         };
         guardarNoHistorico(item);
@@ -763,6 +793,9 @@ async function conectarInstancia(id = "principal", nome?: string) {
           texto,
           timestampMs: extrairTimestampMs(msg.messageTimestamp),
           tipos: Object.keys(msg.message || {}).join(","),
+          ...(msg.message?.extendedTextMessage?.jpegThumbnail?.length
+            ? { miniatura: msg.message.extendedTextMessage.jpegThumbnail }
+            : {}),
           ...(msg.message?.imageMessage ? { comFoto: { msg, instanciaId: inst.id } } : {}),
         };
         guardarNoHistorico(item);
