@@ -96,7 +96,7 @@ export function OfertaDestaque({ oferta }: { oferta: OfertaVitrine }) {
       <Foto oferta={oferta} prioridade />
       <div className="v-destaque-corpo">
         <p className="v-destaque-rotulo">
-          {oferta.desconto > 0 ? "Maior desconto entre as recentes" : "Oferta mais recente"}
+          {oferta.desconto > 0 ? "Destaque entre as ofertas recentes" : "Oferta recente"}
         </p>
         <h2>
           <LinkOferta oferta={oferta} />

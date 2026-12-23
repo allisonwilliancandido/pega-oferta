@@ -394,7 +394,7 @@ export default function MarcasPage() {
               className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-linha-forte bg-superficie px-4 text-sm font-semibold text-tinta transition hover:bg-rebaixo"
             >
               <Palette className="h-4 w-4" />
-              <span>Logo e @</span>
+              <span>Identidade</span>
             </button>
             <button
               type="button"
@@ -777,8 +777,8 @@ export default function MarcasPage() {
       <Gaveta
         aberta={gavetaIdentidade}
         onFechar={() => setGavetaIdentidade(false)}
-        titulo="Sua Logo e @"
-        subtitulo="Aparece na vitrine publica, cards 9:16 e artes de cupom."
+        titulo="Identidade da marca"
+        subtitulo="Nome, logos, cores e @ da vitrine publica, dos cards 9:16 e das artes de cupom."
       >
         <IdentidadeMarcaCard />
       </Gaveta>

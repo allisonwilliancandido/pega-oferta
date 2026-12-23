@@ -1,10 +1,9 @@
 /*
  * Vitrine publica. Usa os neutros de globals.css (claro e escuro) e acrescenta so o que e da loja:
- * a faixa laranja da marca e o fundo claro das fotos.
+ * a faixa na cor da marca e o fundo claro das fotos.
  */
 .vitrine {
-  --v-marca: #f06526; /* laranja de marca/simbolo.svg */
-  --v-na-marca: #16110d;
+  /* --v-marca, --v-na-marca e --v-escura vem do painel (src/lib/cores-vitrine.ts) */
   --v-foto: #f3f3f1; /* claro tambem no tema escuro: foto de produto vem com fundo branco */
   --v-raio: 14px;
   --v-raio-p: 10px;
@@ -91,6 +90,13 @@
   height: 40px;
   border-radius: var(--v-raio-p);
   object-fit: cover;
+}
+.v-marca-horizontal {
+  width: auto;
+  max-width: 220px;
+  height: 38px;
+  object-fit: contain;
+  object-position: left;
 }
 .v-marca-simbolo {
   display: grid;
@@ -291,6 +297,21 @@
 }
 .v-loja-nome {
   font-weight: 600;
+}
+.v-loja-simbolo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.v-foto-vazia .v-loja-simbolo {
+  flex-direction: column;
+  gap: 8px;
+}
+.v-foto-vazia .v-loja-simbolo .v-loja-logo {
+  max-width: 96px;
+}
+.v-linha .v-foto-vazia .v-loja-nome {
+  font-size: 13px;
 }
 
 .v-destaque {
@@ -574,12 +595,14 @@
   height: 26px;
 }
 /* Amazon e Mercado Livre tem texto escuro no logo: no tema escuro ele ganha fundo branco */
+:root[data-tema="escuro"] .v-marca-horizontal,
 :root[data-tema="escuro"] .v-cupom-loja .v-loja-logo {
   padding: 4px 8px;
   border-radius: 6px;
   background: #fff;
 }
 @media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) .v-marca-horizontal,
   :root:not([data-tema="claro"]) .v-cupom-loja .v-loja-logo {
     padding: 4px 8px;
     border-radius: 6px;
@@ -758,7 +781,7 @@
 /* ---------- Rodape ---------- */
 .v-rodape {
   padding: 48px 0;
-  background: #16110d;
+  background: var(--v-escura);
   color: #f5f3ef;
 }
 .v-rodape :focus-visible {
@@ -895,6 +918,10 @@ button.v-botao:active,
   }
   .v-marca-nome {
     font-size: 18px;
+  }
+  .v-marca-horizontal {
+    max-width: 170px;
+    height: 30px;
   }
   .v-nav {
     gap: 16px;

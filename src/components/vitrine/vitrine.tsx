@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { Flame, Search, X } from "lucide-react";
 import { CartaoOferta, OfertaDestaque, OfertaLinha } from "./oferta";
 import { Cupons } from "./cupons";
@@ -35,12 +35,16 @@ interface Marca {
   subtitulo: string;
   arroba: string;
   logo: string;
+  logoHorizontal: string;
+  cores: { marca: string; texto: string; escura: string };
 }
 
 type Ordem = "recentes" | "desconto" | "preco";
 
 const POR_VEZ = 24;
 const RECENTES_NO_TOPO = 24;
+/** Acima disso o "preco antigo" costuma ser inflado: a oferta fica na lista, mas nao abre a pagina. */
+const DESCONTO_MAXIMO_NO_TOPO = 70;
 
 const semAcento = (t: string) =>
   t
@@ -78,10 +82,13 @@ function tituloDaPagina(lojas: ReturnType<typeof contarLojas>) {
 function escolherTopo(ofertas: OfertaVitrine[]) {
   const recentes = ofertas.slice(0, RECENTES_NO_TOPO);
   const porDesconto = recentes
-    .filter((o) => o.desconto > 0 && o.preco > 0)
+    .filter((o) => o.desconto > 0 && o.desconto <= DESCONTO_MAXIMO_NO_TOPO && o.preco > 0)
     .sort((a, b) => b.desconto - a.desconto);
   const destaque =
-    porDesconto.find((o) => o.imagem) || recentes.find((o) => o.imagem) || recentes[0] || null;
+    porDesconto.find((o) => o.imagem) ||
+    recentes.find((o) => o.imagem && o.desconto <= DESCONTO_MAXIMO_NO_TOPO) ||
+    recentes[0] ||
+    null;
   const outras = porDesconto.filter((o) => o.id !== destaque?.id).slice(0, 4);
   // Uma ou duas linhas soltas deixam o quadro vazio; elas ja estao na lista abaixo
   return { destaque, outras: outras.length >= 3 ? outras : [] };
@@ -127,7 +134,16 @@ export function Vitrine({
   }
 
   return (
-    <div className="vitrine">
+    <div
+      className="vitrine"
+      style={
+        {
+          "--v-marca": marca.cores.marca,
+          "--v-na-marca": marca.cores.texto,
+          "--v-escura": marca.cores.escura,
+        } as CSSProperties
+      }
+    >
       <a className="v-pular" href="#ofertas">
         Pular para as ofertas
       </a>
@@ -135,14 +151,16 @@ export function Vitrine({
       <header className="v-topo">
         <div className="v-larg v-topo-linha">
           <a className="v-marca" href="/vitrine">
-            {marca.logo ? (
+            {marca.logoHorizontal ? (
+              <img src={marca.logoHorizontal} alt={marca.nome} className="v-marca-horizontal" />
+            ) : marca.logo ? (
               <img src={marca.logo} alt="" className="v-marca-logo" />
             ) : (
               <span className="v-marca-logo v-marca-simbolo">
                 <Flame aria-hidden="true" />
               </span>
             )}
-            <span className="v-marca-nome">{marca.nome}</span>
+            {!marca.logoHorizontal && <span className="v-marca-nome">{marca.nome}</span>}
           </a>
 
           {ofertas.length > 0 && (
