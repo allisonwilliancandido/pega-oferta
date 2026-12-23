@@ -329,6 +329,25 @@ async function baixarFotoDaMensagem(item: MsgCache): Promise<string> {
   }
 }
 
+/**
+ * Telefone de quem escreveu no privado. Contas com LID escondem o numero: tenta o numero alternativo
+ * da propria mensagem, depois o mapeamento da sessao e, se nada achar, usa o LID como destino
+ * (o WhatsApp responde por ele). Nunca devolve o LID disfarcado de telefone.
+ */
+async function destinoDoContato(inst: InstanciaWa, msg: WAMessage): Promise<{ telefone: string; via: "numero" | "mapeamento" | "lid" }> {
+  const jid = msg.key.remoteJid || "";
+  if (!jid.endsWith("@lid")) return { telefone: normalizarNumero(jid), via: "numero" };
+  const alternativo = msg.key.remoteJidAlt || "";
+  if (alternativo && !alternativo.endsWith("@lid")) return { telefone: normalizarNumero(alternativo), via: "numero" };
+  try {
+    const pn = await inst.sock?.signalRepository?.lidMapping?.getPNForLID(jid);
+    if (pn && !pn.endsWith("@lid")) return { telefone: normalizarNumero(pn), via: "mapeamento" };
+  } catch {
+    /* sem mapeamento: cai no LID */
+  }
+  return { telefone: `${normalizarNumero(jid)}@lid`, via: "lid" };
+}
+
 async function processarMensagemGrupoEspelhado(item: MsgCache) {
   if (processadosIds.has(item.id)) return;
   lembrarId(processadosIds, item.id);
@@ -771,7 +790,8 @@ async function conectarInstancia(id = "principal", nome?: string) {
         if (!isJidGroup(jid)) {
           if (type !== "notify" || msg.key.fromMe) continue;
           if (/(?:quero|procurando|me\s*avisa|avisa\s*quando|alerta\s*de|buscando)/i.test(texto)) {
-            const telefone = normalizarNumero(jid);
+            const { telefone, via } = await destinoDoContato(inst, msg);
+            console.log(`[vip] pedido recebido no privado (telefone resolvido por: ${via})`);
             if (telefone) {
               fetch(`${APP_URL}/api/crm/auto`, {
                 method: "POST",

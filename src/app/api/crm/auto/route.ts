@@ -3,6 +3,7 @@ import { gerarId, type Oferta } from "@/lib/db";
 import { getDbV3, type CrmContato } from "@/lib/db-v3";
 import { extrairDesejo, ofertaServeAoPedido } from "@/lib/casamento";
 import { confirmarPedido } from "@/lib/vip";
+import { telefoneDoContato } from "@/lib/telefone-contato";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ export async function POST(req: Request) {
     texto?: string;
   };
 
-  const telefone = (body.telefone || "").replace(/\D/g, "");
+  const telefone = telefoneDoContato(body.telefone || "");
   const texto = (body.texto || "").trim();
   if (!telefone || !texto) {
     return NextResponse.json({ ignorado: true, motivo: "Sem telefone ou texto" }, { status: 400 });
