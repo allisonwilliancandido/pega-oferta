@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { Flame, Search, X } from "lucide-react";
-import { CartaoOferta, OfertaDestaque, OfertaLinha } from "./oferta";
+import { CartaoOferta } from "./oferta";
 import { Cupons } from "./cupons";
+import { Palco } from "./palco";
 import { LogoLoja, temLogo } from "./logo-loja";
 
 export interface OfertaVitrine {
@@ -16,6 +17,10 @@ export interface OfertaVitrine {
   desconto: number;
   cupom: string;
   imagem: string;
+  /** Foto tirada por alguem, e nao produto em fundo branco. */
+  fotoAmbiente: boolean;
+  /** Tem resolucao para aparecer grande. */
+  fotoGrande: boolean;
   menorPreco: boolean;
   quando: string;
 }
@@ -41,8 +46,11 @@ interface Marca {
 
 type Ordem = "recentes" | "desconto" | "preco";
 
-const POR_VEZ = 24;
-const RECENTES_NO_TOPO = 24;
+/** Vagas da grade por vez. */
+const POR_VEZ = 30;
+const NO_PALCO = 5;
+/** No maximo um cartao grande a cada tantos: mais que isso vira bagunca. */
+const INTERVALO_GRANDE = 9;
 /** Acima disso o "preco antigo" costuma ser inflado: a oferta fica na lista, mas nao abre a pagina. */
 const DESCONTO_MAXIMO_NO_TOPO = 70;
 
@@ -78,27 +86,43 @@ function tituloDaPagina(lojas: ReturnType<typeof contarLojas>) {
   return `Ofertas ${new Intl.ListFormat("pt-BR", { type: "conjunction" }).format(nomes)}`;
 }
 
-/** Maiores descontos entre as mais recentes: uma oferta velha nao fica presa no topo. */
-function escolherTopo(ofertas: OfertaVitrine[]) {
-  const recentes = ofertas.slice(0, RECENTES_NO_TOPO);
-  const porDesconto = recentes
-    .filter((o) => o.desconto > 0 && o.desconto <= DESCONTO_MAXIMO_NO_TOPO && o.preco > 0)
-    .sort((a, b) => b.desconto - a.desconto);
-  const destaque =
-    porDesconto.find((o) => o.imagem) ||
-    recentes.find((o) => o.imagem && o.desconto <= DESCONTO_MAXIMO_NO_TOPO) ||
-    recentes[0] ||
-    null;
-  const outras = porDesconto.filter((o) => o.id !== destaque?.id).slice(0, 4);
-  // Uma ou duas linhas soltas deixam o quadro vazio; elas ja estao na lista abaixo
-  return { destaque, outras: outras.length >= 3 ? outras : [] };
+/** Maiores descontos que tenham foto boa o bastante para o tamanho do palco. */
+function escolherPalco(ofertas: OfertaVitrine[]) {
+  const aceitas = ofertas.filter((o) => o.preco > 0 && o.desconto <= DESCONTO_MAXIMO_NO_TOPO);
+  const porDesconto = [...aceitas].sort((a, b) => b.desconto - a.desconto);
+  const nitidas = porDesconto.filter((o) => o.fotoGrande);
+  if (nitidas.length > 0) return nitidas.slice(0, NO_PALCO);
+  return (porDesconto.filter((o) => o.imagem).length ? porDesconto.filter((o) => o.imagem) : ofertas).slice(0, NO_PALCO);
+}
+
+/**
+ * Monta a pagina da grade contando vagas: o cartao grande ocupa 4 (2x2). Assim a ultima linha fecha
+ * em 5, 3 e 2 colunas antes do botao "Ver mais".
+ */
+function montarGrade(ofertas: OfertaVitrine[], vagas: number, comGrandes: boolean) {
+  const itens: Array<{ oferta: OfertaVitrine; grande: boolean }> = [];
+  let ocupadas = 0;
+  let ultimo = -INTERVALO_GRANDE;
+  for (const [i, oferta] of ofertas.entries()) {
+    if (ocupadas >= vagas) break;
+    // Precisa de pequenos depois dele para preencher as duas linhas ao lado
+    const temVizinhos = Math.min(vagas - ocupadas - 4, ofertas.length - i - 1) >= 6;
+    const grande = comGrandes && oferta.fotoGrande && temVizinhos && i - ultimo >= INTERVALO_GRANDE;
+    if (grande) ultimo = i;
+    ocupadas += grande ? 4 : 1;
+    itens.push({ oferta, grande });
+  }
+  return itens;
 }
 
 export function Vitrine({
+  fontes,
   marca,
   ofertas,
   cupons,
 }: {
+  /** Classes que definem --fonte-cartaz e --fonte-texto. */
+  fontes: string;
   marca: Marca;
   ofertas: OfertaVitrine[];
   cupons: CupomVitrine[];
@@ -110,7 +134,8 @@ export function Vitrine({
   const [visiveis, setVisiveis] = useState(POR_VEZ);
 
   const lojas = useMemo(() => contarLojas(ofertas), [ofertas]);
-  const { destaque, outras } = useMemo(() => escolherTopo(ofertas), [ofertas]);
+  const palco = useMemo(() => escolherPalco(ofertas), [ofertas]);
+  const lista = useRef<HTMLElement>(null);
   const temCupom = useMemo(() => ofertas.some((o) => o.cupom), [ofertas]);
 
   const termos = semAcento(busca).split(/\s+/).filter(Boolean);
@@ -126,6 +151,20 @@ export function Vitrine({
   // Sem preco conhecido vai para o fim, nao para o comeco
   if (ordem === "preco") filtradas.sort((a, b) => (a.preco || Infinity) - (b.preco || Infinity));
 
+  // Sem nenhum filtro, o que esta no palco nao se repete logo abaixo
+  const semFiltro = !buscando && !loja && !soCupom && ordem === "recentes";
+  const semRepetir = semFiltro && ofertas.length > palco.length;
+  const mostradas = semRepetir ? filtradas.filter((o) => !palco.includes(o)) : filtradas;
+  const naTela = montarGrade(mostradas, visiveis, semFiltro);
+  const restantes = mostradas.length - naTela.length;
+
+  /** Troca de filtro no meio da lista: volta ao comeco dela, senao a pessoa ve o fim do resultado. */
+  function aoFiltrar() {
+    setVisiveis(POR_VEZ);
+    const el = lista.current;
+    if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView();
+  }
+
   function limpar() {
     setBusca("");
     setLoja("");
@@ -135,7 +174,7 @@ export function Vitrine({
 
   return (
     <div
-      className="vitrine"
+      className={`vitrine ${fontes}`}
       style={
         {
           "--v-marca": marca.cores.marca,
@@ -198,44 +237,15 @@ export function Vitrine({
       <main>
         {/* Quem esta buscando quer o resultado: abertura e cupons saem da frente */}
         {!buscando && (
-          <section className="v-abertura">
-            <div className="v-larg">
-              <div className="v-abertura-texto">
-                <h1>{tituloDaPagina(lojas)}</h1>
-                <div>
-                  <p className="v-lead">{marca.subtitulo}</p>
-                  {ofertas.length > 0 && (
-                    <p className="v-fato">
-                      {plural(ofertas.length, "oferta", "ofertas")}
-                      {cupons.length > 0 && ` e ${plural(cupons.length, "cupom", "cupons")}`}. Última
-                      publicada {ofertas[0]!.quando}.
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {destaque && (
-                <div className={`v-topofertas${outras.length ? "" : " v-topofertas-so"}`}>
-                  <OfertaDestaque oferta={destaque} />
-                  {outras.length > 0 && (
-                    <div className="v-ranking">
-                      <h2>Outros descontos altos</h2>
-                      <ul>
-                        {outras.map((o) => (
-                          <OfertaLinha key={o.id} oferta={o} />
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </section>
+          <Palco ofertas={palco}>
+            <h1>{tituloDaPagina(lojas)}</h1>
+            <p>{marca.subtitulo}</p>
+          </Palco>
         )}
 
         {!buscando && <Cupons iniciais={cupons} />}
 
-        <section className="v-secao" id="ofertas">
+        <section className="v-secao" id="ofertas" ref={lista}>
           <div className="v-larg">
             {ofertas.length === 0 ? (
               <div className="v-vazio">
@@ -245,8 +255,11 @@ export function Vitrine({
             ) : (
               <>
                 <div className="v-secao-topo">
-                  <h2>{buscando ? "Resultado da busca" : "Ofertas publicadas"}</h2>
-                  <p aria-live="polite">{plural(filtradas.length, "oferta", "ofertas")}</p>
+                  <h2>{buscando ? "Resultado da busca" : semRepetir ? "Mais ofertas" : "Ofertas"}</h2>
+                  <p aria-live="polite">
+                    {plural(mostradas.length, "oferta", "ofertas")}
+                    {semFiltro && `, a última publicada ${ofertas[0]!.quando}`}
+                  </p>
                 </div>
 
                 <div className="v-filtros">
@@ -258,7 +271,7 @@ export function Vitrine({
                         aria-pressed={!loja}
                         onClick={() => {
                           setLoja("");
-                          setVisiveis(POR_VEZ);
+                          aoFiltrar();
                         }}
                       >
                         Todas
@@ -272,7 +285,7 @@ export function Vitrine({
                           aria-label={`${l.nome}, ${plural(l.total, "oferta", "ofertas")}`}
                           onClick={() => {
                             setLoja(loja === l.loja ? "" : l.loja);
-                            setVisiveis(POR_VEZ);
+                            aoFiltrar();
                           }}
                         >
                           {temLogo(l.loja) ? <LogoLoja loja={l.loja} nome={l.nome} /> : l.nome}
@@ -290,7 +303,7 @@ export function Vitrine({
                           checked={soCupom}
                           onChange={(e) => {
                             setSoCupom(e.target.checked);
-                            setVisiveis(POR_VEZ);
+                            aoFiltrar();
                           }}
                         />
                         Com cupom
@@ -298,7 +311,10 @@ export function Vitrine({
                     )}
                     <label className="v-ordem">
                       <span>Ordenar</span>
-                      <select value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)}>
+                      <select value={ordem} onChange={(e) => {
+                          setOrdem(e.target.value as Ordem);
+                          aoFiltrar();
+                        }}>
                         <option value="recentes">Mais recentes</option>
                         <option value="desconto">Maior desconto</option>
                         <option value="preco">Menor preço</option>
@@ -307,7 +323,7 @@ export function Vitrine({
                   </div>
                 </div>
 
-                {filtradas.length === 0 ? (
+                {mostradas.length === 0 ? (
                   <div className="v-vazio">
                     <h3>Nenhuma oferta com esse filtro</h3>
                     <p>Tente outra palavra ou veja a lista completa.</p>
@@ -317,20 +333,20 @@ export function Vitrine({
                   </div>
                 ) : (
                   <ul className="v-grade">
-                    {filtradas.slice(0, visiveis).map((o) => (
-                      <CartaoOferta key={o.id} oferta={o} />
+                    {naTela.map(({ oferta, grande }) => (
+                      <CartaoOferta key={oferta.id} oferta={oferta} grande={grande} />
                     ))}
                   </ul>
                 )}
 
-                {filtradas.length > visiveis && (
+                {restantes > 0 && (
                   <div className="v-mais">
                     <button
                       type="button"
                       className="v-botao v-botao-claro"
                       onClick={() => setVisiveis((v) => v + POR_VEZ)}
                     >
-                      Ver mais {Math.min(POR_VEZ, filtradas.length - visiveis)} ofertas
+                      Ver mais ofertas ({restantes})
                     </button>
                   </div>
                 )}

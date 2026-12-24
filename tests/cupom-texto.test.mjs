@@ -54,6 +54,8 @@ test("descricao publica sem emoji, marcacao nem preco", () => {
     "Tablet Positivo Vision TAB10 128GB"
   );
   assert.equal(descricaoPublicaCupom("R$ 100 de desconto acima de R$ 799"), "R$ 100 de desconto acima de R$ 799");
+  assert.equal(descricaoPublicaCupom("Achado aleatório ‼"), "");
+  assert.equal(descricaoPublicaCupom("Achado aleatório de cozinha"), "Achado aleatório de cozinha");
 });
 
 test("preco antigo da fonte", () => {

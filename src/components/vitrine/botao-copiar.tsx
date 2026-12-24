@@ -27,14 +27,25 @@ export function BotaoCopiar({ codigo, desativado }: { codigo: string; desativado
     <button
       type="button"
       className="v-copiar"
+      data-estado={estado || undefined}
       onClick={copiar}
       disabled={desativado}
       aria-label={`Copiar cupom ${codigo}`}
     >
       <span className="v-copiar-codigo">{codigo}</span>
-      <span className="v-copiar-acao" aria-live="polite">
-        {estado === "copiado" ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-        {estado === "copiado" ? "Copiado" : estado === "erro" ? "Copie à mão" : "Copiar"}
+      {/* As duas falas ocupam o mesmo lugar: a troca nao muda a largura do botao */}
+      <span className="v-copiar-acao" aria-hidden="true">
+        <span className="v-copiar-antes">
+          <Copy />
+          <span>{estado === "erro" ? "Copie à mão" : "Copiar"}</span>
+        </span>
+        <span className="v-copiar-depois">
+          <Check />
+          <span>Copiado</span>
+        </span>
+      </span>
+      <span className="v-oculto" role="status">
+        {estado === "copiado" ? "Cupom copiado" : estado === "erro" ? "Não deu para copiar, selecione o código" : ""}
       </span>
     </button>
   );

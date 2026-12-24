@@ -54,6 +54,38 @@ export function lerFotoPorNome(nome: string): { buf: Buffer; tipo: string } | nu
   }
 }
 
+/** Largura em pixels lida do cabecalho do arquivo. 0 = formato que nao sabemos medir. */
+export function larguraDaImagem(buf: Buffer): number {
+  const ext = extensao(buf);
+  if (ext === "png") return buf.length >= 24 ? buf.readUInt32BE(16) : 0;
+  if (ext !== "jpg") return 0;
+  let i = 2;
+  while (i + 9 < buf.length) {
+    if (buf[i] !== 0xff) { i++; continue; }
+    const marcador = buf[i + 1]!;
+    // SOF0 a SOF15, menos os tres codigos da faixa que nao trazem dimensao
+    if (marcador >= 0xc0 && marcador <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marcador)) return buf.readUInt16BE(i + 7);
+    i += 2 + buf.readUInt16BE(i + 2);
+  }
+  return 0;
+}
+
+// O nome do arquivo e o hash do conteudo: a medida nunca muda
+const larguras = new Map<string, number>();
+
+/** null = a foto nao e guardada aqui (veio pelo link da loja ou da fonte). */
+export function larguraDaFotoLocal(url: string): number | null {
+  const nome = nomeDaFotoLocal(url || "");
+  if (!nome) return null;
+  const medida = larguras.get(nome);
+  if (medida !== undefined) return medida;
+  const foto = lerFotoPorNome(nome);
+  if (!foto) return 0;
+  const largura = larguraDaImagem(foto.buf);
+  larguras.set(nome, largura);
+  return largura;
+}
+
 /** A foto guardada em base64, para mandar direto ao servico do WhatsApp. "" se o link nao for local. */
 export function fotoLocalEmBase64(url: string): string {
   const nome = nomeDaFotoLocal(url || "");

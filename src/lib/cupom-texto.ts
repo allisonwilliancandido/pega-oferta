@@ -91,7 +91,7 @@ export function cupomConfiavel(codigo: string, texto: string): boolean {
 
 /** Texto do cupom para o publico: sem emoji, sem marcacao e sem o preco do produto colado no fim. */
 export function descricaoPublicaCupom(descricao: string): string {
-  return (descricao || "")
+  const texto = (descricao || "")
     .replace(/[\uFE0F\u200D\uFFFD]/g, "")
     .replace(/\p{Extended_Pictographic}/gu, "")
     .replace(/[*_~`|]/g, "")
@@ -99,4 +99,6 @@ export function descricaoPublicaCupom(descricao: string): string {
     .replace(/\s+(?:De|DE|[Pp]or|POR)\s*:?\s*R\$[\s\S]*$/, "")
     .replace(/\s+/g, " ")
     .trim();
+  // Titulo de enchimento do grupo: nao diz nada sobre o cupom
+  return /^achado aleat[oó]rio\W*$/i.test(texto) ? "" : texto;
 }

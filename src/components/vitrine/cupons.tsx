@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { BotaoCopiar } from "./botao-copiar";
 import { LogoLoja } from "./logo-loja";
 import type { CupomVitrine } from "./vitrine";
@@ -32,33 +32,44 @@ export function Cupons({ iniciais }: { iniciais: CupomVitrine[] }) {
       <div className="v-larg">
         <div className="v-secao-topo">
           <h2>Cupons para usar na loja</h2>
-          <p>Copie o código e cole no carrinho.</p>
+          <p>Toque para copiar e cole no carrinho da loja.</p>
         </div>
-        <ul className="v-cupons">
+        <ul
+          className="v-cupons"
+          // 5 ou 6 em tres colunas: em quatro sobraria um sozinho na segunda linha
+          style={{ "--colunas": cupons.length === 5 || cupons.length === 6 ? 3 : 4 } as CSSProperties}
+        >
           {cupons.map((c) => {
             const expirado = c.status === "expirado";
             const reportado = reportados.includes(c.id);
             return (
-              <li key={c.id} className="v-cupom">
-                <div className="v-cupom-loja">
-                  <LogoLoja loja={c.loja} nome={c.lojaNome} />
-                </div>
-                <p className="v-cupom-texto">{c.descricao || `Cupom para ${c.lojaNome}`}</p>
-                {c.validade && <p className="v-meta">Validade: {c.validade}</p>}
-                {c.status !== "ativo" && (
-                  <p className="v-cupom-aviso">
-                    {expirado ? "Avisaram que expirou" : "Pode ter acabado"}
+              <li key={c.id} className="v-cupom" data-expirado={expirado || undefined}>
+                <div className="v-cupom-corpo">
+                  <div className="v-cupom-topo">
+                    <span className="v-cupom-loja">
+                      <LogoLoja loja={c.loja} nome={c.loja === "outra" ? "Outra loja" : c.lojaNome} />
+                    </span>
+                    <button
+                      type="button"
+                      className="v-reportar"
+                      aria-label={`Avisar que o cupom ${c.codigo} não funciona`}
+                      onClick={() => reportar(c.id)}
+                      disabled={reportado || expirado}
+                    >
+                      {reportado ? "Aviso enviado" : "Não funciona?"}
+                    </button>
+                  </div>
+                  <p className="v-cupom-texto">
+                    {c.descricao || (c.loja === "outra" ? "Cupom de loja parceira" : `Cupom para ${c.lojaNome}`)}
                   </p>
-                )}
+                  {c.validade && <p className="v-meta">Validade: {c.validade}</p>}
+                  {c.status !== "ativo" && (
+                    <p className="v-cupom-aviso">
+                      {expirado ? "Avisaram que expirou" : "Pode ter acabado"}
+                    </p>
+                  )}
+                </div>
                 <BotaoCopiar codigo={c.codigo} desativado={expirado} />
-                <button
-                  type="button"
-                  className="v-reportar"
-                  onClick={() => reportar(c.id)}
-                  disabled={reportado || expirado}
-                >
-                  {reportado ? "Aviso enviado" : "Avisar que não funciona"}
-                </button>
               </li>
             );
           })}

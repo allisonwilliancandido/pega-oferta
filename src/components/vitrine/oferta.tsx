@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowUpRight, TrendingDown } from "lucide-react";
 import { BotaoCopiar } from "./botao-copiar";
 import { LogoLoja } from "./logo-loja";
@@ -10,8 +10,8 @@ import type { OfertaVitrine } from "./vitrine";
 const formatoMoeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const formatarMoeda = (valor: number) => formatoMoeda.format(valor);
 
-/** Foto do produto inteira. Sem foto, ou se a loja recusar a imagem, entra o logo da loja. */
-function Foto({ oferta, prioridade }: { oferta: OfertaVitrine; prioridade?: boolean }) {
+/** Produto de loja aparece inteiro; foto tirada por alguem ocupa o quadro. Sem foto, entra o logo da loja. */
+export function Foto({ oferta, prioridade }: { oferta: OfertaVitrine; prioridade?: boolean }) {
   const [falhou, setFalhou] = useState(false);
   const ref = useRef<HTMLImageElement>(null);
 
@@ -22,7 +22,7 @@ function Foto({ oferta, prioridade }: { oferta: OfertaVitrine; prioridade?: bool
   }, []);
 
   return (
-    <span className="v-foto">
+    <span className={`v-foto${oferta.fotoAmbiente ? " v-foto-ambiente" : ""}`}>
       {oferta.imagem && !falhou ? (
         <img
           ref={ref}
@@ -43,45 +43,51 @@ function Foto({ oferta, prioridade }: { oferta: OfertaVitrine; prioridade?: bool
   );
 }
 
-function Preco({ oferta }: { oferta: OfertaVitrine }) {
-  if (oferta.preco <= 0) return <p className="v-preco v-preco-loja">Preço na loja</p>;
+/** Preco de etiqueta: "R$" e centavos pequenos, inteiro grande. O leitor de tela ouve o valor corrido. */
+export function PrecoEtiqueta({ valor }: { valor: number }) {
+  if (valor <= 0) return <span className="v-preco-loja">Preço na loja</span>;
+  const partes = formatoMoeda.formatToParts(valor);
+  const inteiro = partes
+    .filter((p) => p.type === "integer" || p.type === "group")
+    .map((p) => p.value)
+    .join("");
+  const centavos = partes.find((p) => p.type === "fraction")?.value;
+  // Quantos algarismos cabem na linha: o CSS usa para o numero nunca passar da coluna
+  const casas = inteiro.replace(/\D/g, "").length + (inteiro.includes(".") ? 0.5 : 0);
   return (
-    <div className="v-precos">
-      {oferta.precoAntigo && (
-        <p className="v-preco-antigo">
-          <span className="v-oculto">De </span>
-          <s>{formatarMoeda(oferta.precoAntigo)}</s>
-        </p>
-      )}
-      <p className="v-preco">
-        {oferta.precoAntigo && <span className="v-oculto">por </span>}
-        {formatarMoeda(oferta.preco)}
-        {oferta.desconto > 0 && (
-          <span className="v-desconto">
-            <span className="v-oculto">desconto de </span>
-            {oferta.desconto}%<span aria-hidden="true"> off</span>
-          </span>
-        )}
-      </p>
-    </div>
+    <span className="v-etiqueta" style={{ "--casas": casas } as CSSProperties}>
+      <span className="v-oculto">{formatarMoeda(valor)}</span>
+      <span className="v-etiqueta-num" aria-hidden="true">
+        <small>R$</small>
+        {inteiro}
+        <small>,{centavos}</small>
+      </span>
+    </span>
   );
 }
 
-/** O link cobre o cartao inteiro; so o botao de copiar cupom fica por cima dele. */
-function LinkOferta({ oferta }: { oferta: OfertaVitrine }) {
+export function PrecoAntigo({ oferta }: { oferta: OfertaVitrine }) {
+  if (!oferta.precoAntigo || oferta.preco <= 0) return null;
   return (
-    <a
-      className="v-link-cartao"
-      href={`/ir/${oferta.id}`}
-      target="_blank"
-      rel="noreferrer nofollow sponsored"
-    >
-      {oferta.titulo}
-    </a>
+    <span className="v-preco-antigo">
+      <span className="v-oculto">preço anterior </span>
+      <s>{formatarMoeda(oferta.precoAntigo)}</s>
+    </span>
   );
 }
 
-function MenorPreco() {
+/** Etiqueta com furo, como a do logo. */
+export function Desconto({ pct }: { pct: number }) {
+  if (pct <= 0) return null;
+  return (
+    <span className="v-desconto">
+      <span className="v-oculto">desconto de </span>
+      {pct}%<span aria-hidden="true"> off</span>
+    </span>
+  );
+}
+
+export function MenorPreco() {
   return (
     <p className="v-menor">
       <TrendingDown aria-hidden="true" />
@@ -90,64 +96,38 @@ function MenorPreco() {
   );
 }
 
-export function OfertaDestaque({ oferta }: { oferta: OfertaVitrine }) {
-  return (
-    <article className="v-destaque v-cartao">
-      <Foto oferta={oferta} prioridade />
-      <div className="v-destaque-corpo">
-        <p className="v-destaque-rotulo">
-          {oferta.desconto > 0 ? "Destaque entre as ofertas recentes" : "Oferta recente"}
-        </p>
-        <h2>
-          <LinkOferta oferta={oferta} />
-        </h2>
-        <p className="v-meta">
-          {oferta.lojaNome}, {oferta.quando}
-        </p>
-        <div className="v-destaque-compra">
-          <Preco oferta={oferta} />
-          {oferta.menorPreco && <MenorPreco />}
-          {oferta.cupom && <BotaoCopiar codigo={oferta.cupom} />}
-          <span className="v-botao" aria-hidden="true">
-            Ver oferta na loja
-            <ArrowUpRight />
-          </span>
-        </div>
-      </div>
-    </article>
-  );
-}
+export const linkDaOferta = (id: string) => ({
+  href: `/ir/${id}`,
+  target: "_blank",
+  rel: "noreferrer nofollow sponsored",
+});
 
-export function OfertaLinha({ oferta }: { oferta: OfertaVitrine }) {
+/** O link do titulo cobre o cartao inteiro; so o botao de copiar cupom fica por cima dele. */
+export function CartaoOferta({ oferta, grande }: { oferta: OfertaVitrine; grande?: boolean }) {
   return (
-    <li className="v-linha v-cartao">
-      <Foto oferta={oferta} />
-      <div>
-        <h3>
-          <LinkOferta oferta={oferta} />
-        </h3>
-        <Preco oferta={oferta} />
+    <li className={`v-oferta${grande ? " v-oferta-grande" : ""}`}>
+      <div className="v-oferta-foto">
+        <Foto oferta={oferta} />
+        <Desconto pct={oferta.desconto} />
+        <span className="v-ir" aria-hidden="true">
+          <ArrowUpRight />
+        </span>
+        {oferta.cupom && <BotaoCopiar codigo={oferta.cupom} />}
       </div>
-    </li>
-  );
-}
-
-export function CartaoOferta({ oferta }: { oferta: OfertaVitrine }) {
-  return (
-    <li className="v-oferta v-cartao">
-      <Foto oferta={oferta} />
       <div className="v-oferta-corpo">
+        <h3>
+          <a className="v-link-cartao" {...linkDaOferta(oferta.id)}>
+            {oferta.titulo}
+          </a>
+        </h3>
+        <p className="v-oferta-preco">
+          <PrecoEtiqueta valor={oferta.preco} />
+          <PrecoAntigo oferta={oferta} />
+        </p>
+        {oferta.menorPreco && <MenorPreco />}
         <p className="v-meta">
           {oferta.lojaNome}, {oferta.quando}
         </p>
-        <h3>
-          <LinkOferta oferta={oferta} />
-        </h3>
-        <div className="v-oferta-pe">
-          <Preco oferta={oferta} />
-          {oferta.menorPreco && <MenorPreco />}
-          {oferta.cupom && <BotaoCopiar codigo={oferta.cupom} />}
-        </div>
       </div>
     </li>
   );
