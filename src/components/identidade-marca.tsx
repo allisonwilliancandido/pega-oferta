@@ -9,6 +9,7 @@ type CampoIdentidade =
   | "logo_data_url"
   | "nome_vitrine"
   | "logo_vitrine_data_url"
+  | "icone_vitrine_data_url"
   | "cor_vitrine"
   | "cor_escura_vitrine";
 
@@ -17,6 +18,7 @@ export function IdentidadeMarcaCard() {
   const [logoUrl, setLogoUrl] = useState("");
   const [nome, setNome] = useState("");
   const [logoVitrine, setLogoVitrine] = useState("");
+  const [icone, setIcone] = useState("");
   const [cor, setCor] = useState(COR_VITRINE_PADRAO);
   const [corEscura, setCorEscura] = useState(COR_ESCURA_PADRAO);
   const [salvando, setSalvando] = useState(false);
@@ -30,6 +32,7 @@ export function IdentidadeMarcaCard() {
         if (d.config?.logo_data_url) setLogoUrl(d.config.logo_data_url);
         if (d.config?.nome_vitrine) setNome(d.config.nome_vitrine);
         if (d.config?.logo_vitrine_data_url) setLogoVitrine(d.config.logo_vitrine_data_url);
+        if (d.config?.icone_vitrine_data_url) setIcone(d.config.icone_vitrine_data_url);
         if (d.config?.cor_vitrine) setCor(d.config.cor_vitrine);
         if (d.config?.cor_escura_vitrine) setCorEscura(d.config.cor_escura_vitrine);
       })
@@ -40,7 +43,7 @@ export function IdentidadeMarcaCard() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 800_000) {
-      alert("Escolha uma logo menor que 800KB (PNG, JPG ou SVG).");
+      alert("Escolha uma imagem menor que 800KB (PNG, JPG ou SVG).");
       return;
     }
     const reader = new FileReader();
@@ -61,6 +64,7 @@ export function IdentidadeMarcaCard() {
           arroba_marca: arroba.trim() || "@pegaoferta",
           logo_data_url: logoUrl,
           logo_vitrine_data_url: logoVitrine,
+          icone_vitrine_data_url: icone,
           cor_vitrine: cor,
           cor_escura_vitrine: corEscura,
           // Vazio mantem o nome atual
@@ -203,6 +207,42 @@ export function IdentidadeMarcaCard() {
               <button
                 type="button"
                 onClick={() => setLogoVitrine("")}
+                className="inline-flex h-9 items-center gap-1 rounded-[10px] border border-linha-forte px-2.5 text-xs font-semibold text-tinta-3 hover:text-erro"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Remover</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="sm:col-span-2">
+          <p className="text-xs font-semibold text-tinta-2">Ícone da aba do navegador</p>
+          <p className="text-xs text-tinta-3">
+            Quadrado e só com o símbolo: na aba ele fica do tamanho de uma letra. Sem ele, aparece o ícone do app.
+          </p>
+          <div className="mt-2.5 flex flex-wrap items-center gap-3">
+            {icone && (
+              <img
+                src={icone}
+                alt="Ícone da aba da vitrine"
+                className="h-12 w-12 rounded-[10px] border border-linha object-contain"
+              />
+            )}
+            <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] border border-linha-forte bg-superficie px-3 text-xs font-semibold text-tinta hover:border-tinta-3">
+              <ImagePlus className="h-3.5 w-3.5" />
+              <span>Subir ícone</span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                onChange={(e) => aoEscolherArquivo(e, setIcone)}
+                className="hidden"
+              />
+            </label>
+            {icone && (
+              <button
+                type="button"
+                onClick={() => setIcone("")}
                 className="inline-flex h-9 items-center gap-1 rounded-[10px] border border-linha-forte px-2.5 text-xs font-semibold text-tinta-3 hover:text-erro"
               >
                 <Trash2 className="h-3.5 w-3.5" />

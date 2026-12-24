@@ -103,6 +103,8 @@ export interface ConfigOperacao {
   logo_data_url: string;
   /** Logo horizontal, so no topo da vitrine (a logo_data_url e quadrada: cards e painel). */
   logo_vitrine_data_url: string;
+  /** Icone da aba do navegador, so na vitrine. Vazio usa o do app. */
+  icone_vitrine_data_url: string;
   cor_vitrine: string;
   cor_escura_vitrine: string;
   awin_api_token: string;
@@ -121,6 +123,7 @@ const DEFAULT_CONFIG: ConfigOperacao = {
   arroba_marca: "@pegaoferta",
   logo_data_url: "",
   logo_vitrine_data_url: "",
+  icone_vitrine_data_url: "",
   cor_vitrine: COR_VITRINE_PADRAO,
   cor_escura_vitrine: COR_ESCURA_PADRAO,
   awin_api_token: "",
@@ -288,6 +291,7 @@ export function getConfigOperacao(): ConfigOperacao {
     arroba_marca: map.get("arroba_marca") ?? DEFAULT_CONFIG.arroba_marca,
     logo_data_url: map.get("logo_data_url") ?? DEFAULT_CONFIG.logo_data_url,
     logo_vitrine_data_url: map.get("logo_vitrine_data_url") ?? DEFAULT_CONFIG.logo_vitrine_data_url,
+    icone_vitrine_data_url: map.get("icone_vitrine_data_url") ?? DEFAULT_CONFIG.icone_vitrine_data_url,
     cor_vitrine: map.get("cor_vitrine") ?? DEFAULT_CONFIG.cor_vitrine,
     cor_escura_vitrine: map.get("cor_escura_vitrine") ?? DEFAULT_CONFIG.cor_escura_vitrine,
     awin_api_token: map.get("awin_api_token") ?? DEFAULT_CONFIG.awin_api_token,
@@ -328,6 +332,7 @@ export function salvarConfigOperacao(parcial: Partial<ConfigOperacao>): ConfigOp
     arroba_marca: texto("arroba_marca"),
     logo_data_url: texto("logo_data_url"),
     logo_vitrine_data_url: texto("logo_vitrine_data_url"),
+    icone_vitrine_data_url: texto("icone_vitrine_data_url"),
     cor_vitrine: ehCorHex(p.cor_vitrine) ? p.cor_vitrine : atual.cor_vitrine,
     cor_escura_vitrine: ehCorHex(p.cor_escura_vitrine) ? p.cor_escura_vitrine : atual.cor_escura_vitrine,
     awin_api_token: texto("awin_api_token"),

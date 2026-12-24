@@ -7,6 +7,7 @@ import { coresDaVitrine } from "@/lib/cores-vitrine";
 import { limparTextoInterno } from "@/lib/cupom-arte";
 import { cupomConfiavel, descricaoPublicaCupom } from "@/lib/cupom-texto";
 import { larguraDaFotoLocal } from "@/lib/fotos-locais";
+import { enderecoDoIcone } from "@/lib/icone-vitrine";
 import { precoAntigoConfiavel } from "@/lib/preco";
 import { Vitrine, type CupomVitrine, type OfertaVitrine } from "@/components/vitrine/vitrine";
 import "./vitrine.css";
@@ -17,9 +18,11 @@ export function generateMetadata(): Metadata {
   const config = getConfigOperacao();
   const title = `${config.nome_vitrine}: ofertas e cupons`;
   const description = config.subtitulo_vitrine;
+  const icone = enderecoDoIcone(config.icone_vitrine_data_url);
   return {
     title,
     description,
+    ...(icone ? { icons: { icon: icone, apple: icone } } : {}),
     openGraph: { title, description, type: "website", locale: "pt_BR", siteName: config.nome_vitrine },
     twitter: { card: "summary", title, description },
   };
