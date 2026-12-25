@@ -1,15 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Pega-Oferta — Captura em 1 Clique",
-  "version": "1.2.0",
-  "description": "Puxa titulo, preco, foto e link de qualquer loja (Amazon, ML, Shopee, AliExpress, Natura) e envia direto pro seu painel pega-oferta.",
+  "version": "1.3.0",
+  "description": "Puxa titulo, preco, foto e link de qualquer loja (Amazon, ML, Shopee, AliExpress, Natura, Avon) e envia direto pro seu painel pega-oferta.",
   "permissions": ["activeTab", "scripting", "storage"],
   "host_permissions": ["http://localhost:3000/*", "http://127.0.0.1:3000/*"],
   "optional_host_permissions": ["https://*/*"],
   "background": { "service_worker": "background.js" },
   "content_scripts": [
     {
-      "matches": ["https://*.natura.com/*", "https://*.natura.com.br/*"],
+      "matches": ["https://*.natura.com/*", "https://*.natura.com.br/*", "https://*.avon.com.br/*"],
       "js": ["natura.js"],
       "run_at": "document_idle"
     }

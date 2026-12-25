@@ -244,7 +244,7 @@ export async function parsearTextoOferta(
   }
   let { preco, precoAntigo, descontoPct } = extrairPrecos(textoBruto);
   // Natura: link puro (sem preco escrito) usa o preco da pagina do produto (JSON-LD da loja)
-  if (!preco && meta.precoAtual > 0 && detectarLoja(urlExpandida || "") === "natura") {
+  if (!preco && meta.precoAtual > 0 && ["natura", "avon"].includes(detectarLoja(urlExpandida || ""))) {
     preco = meta.precoAtual;
     if (meta.precoAntigo > preco) {
       precoAntigo = meta.precoAntigo;

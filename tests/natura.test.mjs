@@ -92,3 +92,24 @@ test("Natura: repetida pelo codigo do produto, venha de onde vier", () => {
   assert.equal(extrairHashDedup(PRODUTO), "natura:NATBRA-241302");
   assert.equal(extrairHashDedup("https://www.natura.com.br/p/outro-nome/natbra-241302"), "natura:NATBRA-241302");
 });
+
+test("Avon: site e loja da consultora viram link da loja com marca=avon", () => {
+  const site = "https://www.avon.com.br/p/kit-avon-care-macadamia/AVNBRA-217734?content_zone=x";
+  const loja = "https://www.minhaloja.natura.com/p/kit/AVNBRA-217734?consultoria=outra&marca=avon";
+  assert.equal(detectarLoja(site), "avon");
+  assert.equal(detectarLoja(loja), "avon");
+  assert.equal(detectarLoja("https://www.minhaloja.natura.com/consultoria/x?marca=avon"), "avon");
+  assert.equal(detectarLoja(PRODUTO), "natura");
+  assert.ok(ehLojaOficial("avon"));
+  for (const u of [site, loja]) {
+    const r = converterLinkAfiliado(u, marca);
+    assert.equal(r.loja, "avon");
+    assert.equal(r.convertido, true);
+    assert.equal(
+      r.urlAfiliado,
+      "https://www.minhaloja.natura.com/p/" + (u === site ? "kit-avon-care-macadamia" : "kit") + "/AVNBRA-217734?consultoria=minhaconsultora&marca=avon"
+    );
+    assert.ok(linkComTagDoUsuario(r.urlAfiliado, marca, opcoes));
+    assert.equal(extrairHashDedup(u, "t"), "avon:AVNBRA-217734");
+  }
+});

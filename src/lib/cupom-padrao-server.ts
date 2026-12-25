@@ -21,6 +21,7 @@ const LINKS_BASE_LOJAS: Record<string, string> = {
   amazon: "https://www.amazon.com.br/gp/goldbox",
   aliexpress: "https://pt.aliexpress.com/",
   natura: "https://www.minhaloja.natura.com/",
+  avon: "https://www.minhaloja.natura.com/",
   awin: "https://www.magazineluiza.com.br/",
   outra: "",
 };

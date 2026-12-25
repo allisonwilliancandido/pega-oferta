@@ -108,6 +108,17 @@ export const ESTILOS_LOJA: Record<string, EstiloLoja> = {
     logoUrl: "",
     precisaPillClaroNoOficial: false,
   },
+  avon: {
+    nome: "Avon",
+    bg: "#111111",
+    fg: "#FFFFFF",
+    acento: "#E5007D",
+    badgeBg: "#E5007D",
+    badgeFg: "#FFFFFF",
+    sigla: "AV",
+    logoUrl: "",
+    precisaPillClaroNoOficial: false,
+  },
   outra: {
     nome: "Cupom Especial",
     bg: "#181B22",

@@ -1,7 +1,7 @@
-// Pega-Oferta na loja da Natura: poe um botao em cada produto da vitrine e envia ao painel com um clique.
+// Pega-Oferta na loja da Natura e da Avon: poe um botao em cada produto da vitrine e envia ao painel com um clique.
 // Le apenas o que ja esta na pagina aberta; nao faz nenhuma requisicao para a Natura.
 (() => {
-  const RE_CODIGO = /\/p\/[^/?#]+\/(NATBRA-\d+)/i;
+  const RE_CODIGO = /\/p\/[^/?#]+\/((?:NAT|AVN)BRA-\d+)/i;
   const RE_PRECO = /R\$\s*([\d.]+,\d{2})/;
   const DESCONTO_AUTO_MIN = 20; // modo automatico so envia produto com pelo menos esse desconto
   const MAX_AUTO_POR_PAGINA = 40;

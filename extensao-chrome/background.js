@@ -29,7 +29,7 @@ async function enviarOferta(oferta) {
         texto: oferta.texto,
         imagem_url: oferta.imagem,
         disparar: false,
-        origem_label: "Extensao · Natura",
+        origem_label: "Extensao · Vitrine",
         pagina_lida_no_navegador: true,
       }),
     });

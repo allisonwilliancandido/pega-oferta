@@ -19,6 +19,7 @@ const NOMES_LOJAS: Record<string, string> = {
   shopee: "SHOPEE",
   aliexpress: "ALIEXPRESS",
   natura: "NATURA",
+  avon: "AVON",
   awin: "AWIN",
   outra: "OFERTA VERIFICADA",
 };

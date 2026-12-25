@@ -9,6 +9,7 @@ export type LojaDetectada =
   | "aliexpress"
   | "awin"
   | "natura"
+  | "avon"
   | "outra";
 
 export const NOMES_LOJAS: Record<LojaDetectada, string> = {
@@ -18,11 +19,12 @@ export const NOMES_LOJAS: Record<LojaDetectada, string> = {
   aliexpress: "AliExpress",
   awin: "Awin",
   natura: "Natura",
+  avon: "Avon",
   outra: "Loja",
 };
 
 /** Lojas com link oficial de afiliado. So esses links vao para os grupos. */
-export const LOJAS_OFICIAIS = ["amazon", "mercadolivre", "shopee", "aliexpress", "natura"] as const;
+export const LOJAS_OFICIAIS = ["amazon", "mercadolivre", "shopee", "aliexpress", "natura", "avon"] as const;
 export type LojaOficial = (typeof LOJAS_OFICIAIS)[number];
 
 export function ehLojaOficial(loja: string): loja is LojaOficial {
@@ -63,6 +65,8 @@ const DOMINIOS_LOJA: Record<LojaOficial, readonly string[]> = {
   aliexpress: ["aliexpress.com", "aliexpress.us", "aliexpress.ru"],
   // Loja da consultora (minhaloja.natura.com) e o site da Natura (o link e trocado pela loja da consultora)
   natura: ["minhaloja.natura.com", "natura.com.br"],
+  // Avon: o site (avon.com.br) e a loja da consultora (a mesma minhaloja.natura.com, com marca=avon)
+  avon: ["avon.com.br"],
 };
 
 /** Site da loja de verdade (onde fica a pagina do produto): o dominio oficial ou um subdominio dele. */
@@ -83,6 +87,8 @@ export function detectarLoja(urlStr: string): LojaDetectada {
   const host = hostDoLink(urlStr);
   if (!host) return "outra";
   const loja = hostDeLoja(host);
+  // A loja da consultora e a mesma para Natura e Avon: o que separa e o codigo AVNBRA ou marca=avon
+  if (loja === "natura") return ehProdutoOuLojaAvon(urlStr) ? "avon" : "natura";
   if (loja) return loja;
   if (/(^|\.)(amzn\.[a-z.]+|a\.co)$|(^|\.)amazon$|\.amazon\.[a-z.]+$/.test(host)) return "amazon";
   if (/(^|\.)(meli\.la|mercadoli[vb]re\.[a-z.]+)$/.test(host)) return "mercadolivre";
@@ -122,7 +128,7 @@ export function ehPaginaDeProduto(url: string): boolean {
   if (loja === "amazon") return /\/(dp|gp\/product|gp\/aw\/d)\/[A-Z0-9]{10}/i.test(url);
   if (loja === "mercadolivre") return /\/p\/MLB\d+|MLB-?\d{7,}/i.test(url) && !ehVitrineML(url);
   if (loja === "shopee") return /-i\.\d+\.\d+|\/product\/\d+\/\d+/.test(url);
-  if (loja === "natura") return CODIGO_NATURA.test(url);
+  if (loja === "natura" || loja === "avon") return CODIGO_NATURA.test(url);
   return /\/item\/\d+\.html/.test(url);
 }
 
@@ -204,7 +210,7 @@ function produtoUnicoNoHtml(html: string): string | null {
     [/https?:\/\/produto\.mercadolivre\.com\.br\/(MLB-\d+)[^"'\s<>?#]*/gi, (m) => [`ml:${m[1]}`, m[0]]],
     [/https?:\/\/(?:www\.)?shopee\.com\.br\/[^"'\s<>?#]*-i\.(\d+)\.(\d+)/gi, (m) => [`shp:${m[2]}`, m[0]]],
     [/https?:\/\/(?:[a-z]{2,3}\.)?aliexpress\.com\/item\/(\d+)\.html/gi, (m) => [`ali:${m[1]}`, m[0]]],
-    [/https?:\/\/(?:www\.)?(?:minhaloja\.natura\.com|natura\.com\.br)\/p\/[^"'\s<>?#]*\/(NATBRA-\d+)/gi, (m) => [`nat:${m[1].toUpperCase()}`, m[0]]],
+    [/https?:\/\/(?:www\.)?(?:minhaloja\.natura\.com|natura\.com\.br|avon\.com\.br)\/p\/[^"'\s<>?#]*\/((?:NAT|AVN)BRA-\d+)/gi, (m) => [`nat:${m[1].toUpperCase()}`, m[0]]],
   ];
   for (const [re, f] of padroes) {
     for (const m of texto.matchAll(re)) {
@@ -302,9 +308,9 @@ export function extrairHashDedup(urlStr: string, tituloFallback = ""): string {
   }
 
   // Natura: codigo do produto (NATBRA-241302), igual na loja da consultora e no site
-  if (loja === "natura") {
+  if (loja === "natura" || loja === "avon") {
     const m = urlStr.match(CODIGO_NATURA);
-    if (m) return `natura:${m[1].toUpperCase()}`;
+    if (m) return `${loja}:${m[1].toUpperCase()}`;
   }
 
   // Fallback por URL limpa (sem query) ou titulo normalizado
@@ -402,8 +408,13 @@ export function normalizarTagMercadoLivre(valor?: string | null): string {
   return t.word || t.tool;
 }
 
-/** Codigo do produto na Natura, no caminho /p/<nome>/NATBRA-123456. */
-const CODIGO_NATURA = /\/p\/[^/?#]+\/(NATBRA-\d+)/i;
+/** Codigo do produto na Natura (NATBRA-123456) ou Avon (AVNBRA-123456), no caminho /p/<nome>/<codigo>. */
+const CODIGO_NATURA = /\/p\/[^/?#]+\/((?:NAT|AVN)BRA-\d+)/i;
+
+/** Link da Avon dentro da loja da consultora: codigo AVNBRA ou marca=avon. */
+function ehProdutoOuLojaAvon(urlStr: string): boolean {
+  return /AVNBRA-\d+/i.test(urlStr) || /[?&]marca=avon(?:&|#|$)/i.test(urlStr);
+}
 
 /**
  * Consultoria da Natura (o "consultoria=" do link da loja da consultora). Aceita o nome
@@ -519,21 +530,21 @@ export function converterLinkAfiliado(
 
     // Natura: o produto vai para a loja da consultora (minhaloja.natura.com) com o consultoria= dela.
     // Vale tanto para o link do site (natura.com.br) quanto para o da loja de outra consultora.
-    if (loja === "natura" && natura) {
+    if ((loja === "natura" || loja === "avon") && natura) {
       const m = urlExpandida.match(CODIGO_NATURA);
       if (!m) {
         // Pagina que nao e de produto (inicio, categoria): mesma pagina na loja da consultora
         const pagina = new URL(`https://www.minhaloja.natura.com${u.pathname}`);
         for (const [k, v] of u.searchParams) if (!/^(consultoria|marca|position|listTitle)$/i.test(k)) pagina.searchParams.set(k, v);
         pagina.searchParams.set("consultoria", natura);
-        pagina.searchParams.set("marca", "natura");
+        pagina.searchParams.set("marca", loja);
         return { urlAfiliado: pagina.toString(), loja, convertido: true };
       }
       const nome = urlExpandida.match(/\/p\/([^/?#]+)\//)?.[1] || "produto";
       return {
         urlAfiliado: `https://www.minhaloja.natura.com/p/${nome}/${m[1].toUpperCase()}?consultoria=${encodeURIComponent(
           natura
-        )}&marca=natura`,
+        )}&marca=${loja}`,
         loja,
         convertido: true,
       };
@@ -639,7 +650,7 @@ export function linkComTagDoUsuario(
       u.searchParams.get("aff_short_key") === id
     );
   }
-  if (loja === "natura") {
+  if (loja === "natura" || loja === "avon") {
     const consultoria = lerConsultoriaNatura(marca.natura_consultoria);
     return (
       Boolean(consultoria) &&

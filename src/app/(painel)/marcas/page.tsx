@@ -374,7 +374,7 @@ export default function MarcasPage() {
           logo: "",
           pillClaro: false,
           valor: isTagReal(selecionada.natura_consultoria) ? selecionada.natura_consultoria : "",
-          onde: "Link da sua loja minhaloja.natura.com → consultoria= (ex: seunome)",
+          onde: "Link da sua loja minhaloja.natura.com → consultoria= (ex: seunome). Vale também para a Avon.",
           portal: "https://www.minhaloja.natura.com/",
         },
       ]

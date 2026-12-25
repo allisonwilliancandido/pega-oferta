@@ -59,7 +59,7 @@ export async function POST(req: Request) {
       const p = await parsearTextoOferta(link, marca);
       const base = { link, titulo: p.titulo, loja: p.loja, preco: p.preco };
       if (!ehLojaOficial(p.loja)) {
-        resultados.push({ ...base, status: "nao_loja", detalhe: "Não é link de loja oficial (Amazon, Mercado Livre, Shopee, AliExpress ou Natura)." });
+        resultados.push({ ...base, status: "nao_loja", detalhe: "Não é link de loja oficial (Amazon, Mercado Livre, Shopee, AliExpress, Natura ou Avon)." });
       } else if (!p.convertido) {
         resultados.push({
           ...base,

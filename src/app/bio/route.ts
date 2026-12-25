@@ -7,7 +7,7 @@ import { aparelhoDoUa, ehRobo, lojaDoLink } from "@/lib/rastreio-link";
 
 export const dynamic = "force-dynamic";
 
-const NOME_LOJA: Record<string, string> = { amazon: "Amazon", mercadolivre: "Mercado Livre", shopee: "Shopee", aliexpress: "AliExpress", natura: "Natura", magalu: "Magalu" };
+const NOME_LOJA: Record<string, string> = { amazon: "Amazon", mercadolivre: "Mercado Livre", shopee: "Shopee", aliexpress: "AliExpress", natura: "Natura", avon: "Avon", magalu: "Magalu" };
 
 function esc(v: string) {
   return v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);

@@ -39,6 +39,7 @@ const NOME_LOJA: Record<string, string> = {
   shopee: "Shopee",
   aliexpress: "AliExpress",
   natura: "Natura",
+  avon: "Avon",
   outra: "Outro site",
 };
 

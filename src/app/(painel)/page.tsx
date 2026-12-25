@@ -27,6 +27,7 @@ const ESTILO_SEM_FOTO: Record<string, { bg: string; logo: string; pillClaro: boo
   aliexpress: { bg: "#E62E04", logo: "/logos/aliexpress.svg", pillClaro: true },
   awin: { bg: "#0086FF", logo: "/logos/magalu.png", pillClaro: false },
   natura: { bg: "#F47920", logo: "", pillClaro: false },
+  avon: { bg: "#111111", logo: "", pillClaro: false },
   outra: { bg: "#181614", logo: "", pillClaro: false },
 };
 

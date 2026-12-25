@@ -68,7 +68,7 @@ function lerProduto() {
   }
   // 3) ultimo recurso (outras lojas): primeiro valor do texto da pagina
   let aproximado = false;
-  if (!preco && !/natura\.com/i.test(location.hostname)) {
+  if (!preco && !/(natura\.com|avon\.com\.br)/i.test(location.hostname)) {
     const m = document.body.innerText.match(RE);
     if (m) {
       preco = num(m[1]);
@@ -162,7 +162,7 @@ async function enviar(disparar) {
           texto: partes.join("\n"),
           disparar,
           imagem_url: imagemAtual,
-          ...(/natura\.com/i.test(urlAtual) ? { pagina_lida_no_navegador: true } : {}),
+          ...(/(natura\.com|avon\.com\.br)/i.test(urlAtual) ? { pagina_lida_no_navegador: true } : {}),
         }),
     });
     const data = await res.json();
