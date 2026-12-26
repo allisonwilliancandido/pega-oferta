@@ -11,6 +11,8 @@ export interface Nicho {
   id: string;
   nome: string;
   palavras: string[];
+  /** Trechos tirados do titulo antes de procurar as palavras (ex.: celular "Moto G37" nao e moto). */
+  ignorar?: RegExp;
   fontes: FonteNicho[];
 }
 
@@ -162,6 +164,8 @@ export const NICHOS: Nicho[] = [
     id: "auto",
     nome: "Carro & Moto",
     palavras: ["pneu", "carro", "moto!", "automotivo", "oleo de motor", "capacete", "som automotivo", "calibrador", "aspirador automotivo"],
+    // Linha Moto da Motorola: Moto G, G37, G 5G, E14, Edge, Razr... ("moto e" sozinho fica: "moto e carro")
+    ignorar: / moto (?=(?:g|[ge]\d+[a-z]*|edge|razr|buds|watch|tag|snap|z\d*) )/g,
     fontes: [promobit("pecas-e-acessorios-para-automoveis", "Carro e Moto")],
   },
   {
@@ -195,6 +199,7 @@ function normalizar(texto: string): string {
 
 const PADROES = NICHOS.map((n) => ({
   id: n.id,
+  ignorar: n.ignorar,
   testes: n.palavras.map((p) => {
     const inteira = p.endsWith("!");
     const termo = normalizar(inteira ? p.slice(0, -1) : p).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -205,7 +210,10 @@ const PADROES = NICHOS.map((n) => ({
 /** Descobre os nichos de uma oferta pelo titulo (pode ser mais de um). */
 export function classificarNichos(titulo: string): string[] {
   const t = normalizar(titulo);
-  return PADROES.filter((p) => p.testes.some((re) => re.test(t))).map((p) => p.id);
+  return PADROES.filter((p) => {
+    const alvo = p.ignorar ? t.replace(p.ignorar, " ") : t;
+    return p.testes.some((re) => re.test(alvo));
+  }).map((p) => p.id);
 }
 
 export function lerListaNichos(valor: string | null | undefined): string[] {

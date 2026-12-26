@@ -4,6 +4,7 @@ import { FONTES_GERAIS, NICHOS, NICHOS_POR_ID, classificarNichos, lerListaNichos
 import { dentroDaJanela, dispararOfertaEmGrupos, inicioDoDiaISO } from "./disparador";
 import { notaOferta, type DadosNota } from "./nota-oferta";
 import { lerRegrasRedes, type RegrasRedes } from "./regras-redes";
+import { ordemDoRodizio } from "./rodizio";
 import { avisoLimiteDiario, avisoRede, type AvisoTrava } from "./travas-estado";
 
 /** Canais das outras redes entram na esteira como "buffer:<id do canal>" (ver lib/buffer). */
@@ -772,7 +773,7 @@ export async function rodadaDeEnvios(): Promise<{ postadas: number; notas: strin
     } catch {
       /* o aviso e so informativo: nao pode travar a rodada */
     }
-    for (const g of listarGrupos()) {
+    for (const g of ordemDoRodizio(listarGrupos())) {
       if (!g.ativo || g.modo !== "auto") continue;
       const ultimo = g.ultimo_envio ? Date.parse(g.ultimo_envio) : 0;
       if (Date.now() - ultimo < g.intervalo_envio_min * 60_000) continue;

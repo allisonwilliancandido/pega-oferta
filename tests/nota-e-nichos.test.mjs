@@ -47,3 +47,27 @@ test("nicho Brinquedos pega brinquedo e continua em Bebes", () => {
   assert.ok(!classificarNichos("Controle remoto para ar condicionado").includes("brinquedos"));
   assert.ok(!classificarNichos("Pistola Fixação Finca Pino").includes("brinquedos"));
 });
+
+test("celular Moto G/E/Edge nao entra em Carro & Moto", () => {
+  for (const t of [
+    "Smartphone Motorola Moto G06 256GB",
+    'Smartphone Motorola Moto G37 5G - 64GB 4GB RAM, tela 6.7" - Rosa',
+    "Celular Moto G 5G 128GB",
+    "Smartphone Moto E14 64GB",
+    "Motorola Moto Edge 50 Fusion",
+  ]) {
+    const n = classificarNichos(t);
+    assert.ok(!n.includes("auto"), t);
+    assert.ok(n.includes("celulares"), t);
+  }
+});
+
+test("produto de moto e carro continua em Carro & Moto", () => {
+  for (const t of [
+    "Capacete Moto Texx Raptor Genesis",
+    "Pneu Traseiro 90/90-18 Honda Cg Titan",
+    "Capa para Moto Impermeável G",
+    "Kit Limpeza Moto e Carro",
+    "Suporte de Moto para Celular Moto G54",
+  ]) assert.ok(classificarNichos(t).includes("auto"), t);
+});
