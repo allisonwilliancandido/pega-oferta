@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, Plus, Search } from "lucide-react";
+import { ArrowLeft, Check, Plus, Search, Trash2 } from "lucide-react";
 import { Gaveta } from "@/components/ui/gaveta";
 
 // Central de grupos no jeito do WhatsApp: lista de grupos a esquerda, "conversa" do grupo a direita.
@@ -210,6 +210,8 @@ export function CentralGrupos(props: {
   const [abertoNoCelular, setAbertoNoCelular] = useState(false);
   const [adicionando, setAdicionando] = useState(false);
   const [busca, setBusca] = useState("");
+  const [confirmandoExcluir, setConfirmandoExcluir] = useState<string | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
 
   const infoWa = useMemo(() => new Map(gruposWa.map((g) => [g.jid, g])), [gruposWa]);
   const numeros = props.numeros || [];
@@ -241,8 +243,24 @@ export function CentralGrupos(props: {
     setAbertoNoCelular(true);
   }
 
+  async function excluir(g: GrupoCadastrado) {
+    setExcluindo(true);
+    try {
+      const r = (await api("DELETE", undefined, `?jid=${encodeURIComponent(g.jid)}`)) as { ok?: boolean };
+      if (!r.ok) throw new Error("exclusao recusada");
+    } catch {
+      aoAvisar(`Não deu para excluir ${nomeDe(g)}. Tente de novo.`, "alerta");
+      return;
+    } finally {
+      setExcluindo(false);
+    }
+    setConfirmandoExcluir(null);
+    aoAvisar(`${nomeDe(g)} foi excluído da lista.`);
+    await aoMudar();
+  }
+
   return (
-    <div className="caixa grid h-[calc(100dvh-330px)] min-h-[520px] grid-cols-1 overflow-hidden md:grid-cols-[320px_minmax(0,1fr)]">
+    <div className="caixa grid h-[calc(100dvh-330px)] min-h-[520px] grid-cols-1 overflow-hidden md:grid-cols-[320px_minmax(0,1fr)] lg:grid-cols-[400px_minmax(0,1fr)]">
       {/* ---------- LISTA DE GRUPOS ---------- */}
       <aside
         className={`flex min-h-0 flex-col border-linha md:border-r ${abertoNoCelular ? "hidden md:flex" : "flex"}`}
@@ -288,17 +306,50 @@ export function CentralGrupos(props: {
             {grupos.map((g) => {
               const ativo = g.jid === selecionado;
               const ligado = g.modo === "auto";
+              if (confirmandoExcluir === g.jid) {
+                return (
+                  <li key={g.jid} className="border-b border-linha bg-erro-suave px-4 py-3">
+                    <p className="break-words text-[15px] font-semibold text-tinta">Excluir {nomeDe(g)}?</p>
+                    <p className="mt-0.5 text-sm text-tinta-2">
+                      Apaga a fila, o histórico e a configuração dele aqui.{" "}
+                      {g.instancia === "instagram" ? "Sua conta do Instagram não muda." : "O grupo continua no seu WhatsApp."}
+                    </p>
+                    <div className="mt-3 flex justify-end gap-2">
+                      <button
+                        type="button"
+                        autoFocus
+                        disabled={excluindo}
+                        onClick={() => setConfirmandoExcluir(null)}
+                        className="h-9 rounded-full border border-linha-forte px-4 text-sm font-semibold text-tinta hover:bg-rebaixo disabled:opacity-50"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={excluindo}
+                        onClick={() => excluir(g)}
+                        className="h-9 rounded-full bg-erro px-4 text-sm font-bold text-superficie hover:brightness-95 disabled:opacity-50"
+                      >
+                        {excluindo ? "Excluindo..." : "Excluir"}
+                      </button>
+                    </div>
+                  </li>
+                );
+              }
               return (
-                <li key={g.jid}>
+                <li
+                  key={g.jid}
+                  className={`flex items-center pr-2 transition ${
+                    ativo ? "bg-[var(--wa-selecionado)]" : "hover:bg-[var(--wa-hover)]"
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => {
                       setSelecionado(g.jid);
                       setAbertoNoCelular(true);
                     }}
-                    className={`flex w-full items-center gap-3 px-4 py-3 text-left transition ${
-                      ativo ? "bg-[var(--wa-selecionado)]" : "hover:bg-[var(--wa-hover)]"
-                    }`}
+                    className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 pr-2 text-left"
                   >
                     <Avatar nome={nomeDe(g)} />
                     <span className="min-w-0 flex-1 border-b border-linha pb-3">
@@ -321,6 +372,16 @@ export function CentralGrupos(props: {
                         )}
                       </span>
                     </span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={excluindo}
+                    onClick={() => setConfirmandoExcluir(g.jid)}
+                    aria-label={`Excluir ${nomeDe(g)}`}
+                    title="Excluir grupo"
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-tinta-3 transition hover:bg-erro-suave hover:text-erro disabled:opacity-50"
+                  >
+                    <Trash2 className="h-[18px] w-[18px]" />
                   </button>
                 </li>
               );
