@@ -8,6 +8,7 @@ import { limparTextoInterno } from "@/lib/cupom-arte";
 import { cupomConfiavel, descricaoPublicaCupom } from "@/lib/cupom-texto";
 import { larguraDaFotoLocal } from "@/lib/fotos-locais";
 import { enderecoDoIcone } from "@/lib/icone-vitrine";
+import { ofertasDaVitrine } from "@/lib/ofertas-vitrine";
 import { precoAntigoConfiavel } from "@/lib/preco";
 import { Vitrine, type CupomVitrine, type OfertaVitrine } from "@/components/vitrine/vitrine";
 import "./vitrine.css";
@@ -63,7 +64,7 @@ const fonteTexto = localFont({
 const FOTO_GRANDE_PX = 480;
 
 /** So o que a pagina mostra vai para o navegador (nada de link original nem texto da fonte). */
-function paraVitrine(o: Oferta, agora: number): OfertaVitrine {
+function paraVitrine(o: Oferta & { recente: boolean }, agora: number): OfertaVitrine {
   const precoAntigo = precoAntigoConfiavel(o.titulo, o.preco, o.preco_antigo);
   // Preco antigo recusado leva junto o desconto que saiu dele
   const desconto = precoAntigo
@@ -85,6 +86,7 @@ function paraVitrine(o: Oferta, agora: number): OfertaVitrine {
     // Guardada aqui = foto tirada por alguem (ocupa o quadro); da loja = produto em fundo branco
     fotoAmbiente: larguraLocal !== null,
     fotoGrande: Boolean(o.imagem_url) && (larguraLocal === null || larguraLocal >= FOTO_GRANDE_PX),
+    recente: o.recente,
     menorPreco: isMenorPrecoHistorico(o.hash_dedup, o.preco),
     quando: haQuantoTempo(o.enviada_em || o.criado_em, agora),
   };
@@ -94,11 +96,7 @@ export default function VitrinePage() {
   const config = getConfigOperacao();
   const agora = Date.now();
 
-  const ofertas = getDb()
-    .prepare(
-      "SELECT * FROM ofertas WHERE status = 'enviada' AND exemplo = 0 ORDER BY COALESCE(enviada_em, criado_em) DESC LIMIT 60"
-    )
-    .all() as unknown as Oferta[];
+  const ofertas = ofertasDaVitrine(getDb(), agora);
 
   // Pega mais que 8 porque os lidos errado saem depois da consulta
   const cupons = (

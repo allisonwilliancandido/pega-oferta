@@ -21,6 +21,8 @@ export interface OfertaVitrine {
   fotoAmbiente: boolean;
   /** Tem resolucao para aparecer grande. */
   fotoGrande: boolean;
+  /** Entre as mais novas: so essas abrem a pagina, em destaque. */
+  recente: boolean;
   menorPreco: boolean;
   quando: string;
 }
@@ -134,7 +136,7 @@ export function Vitrine({
   const [visiveis, setVisiveis] = useState(POR_VEZ);
 
   const lojas = useMemo(() => contarLojas(ofertas), [ofertas]);
-  const palco = useMemo(() => escolherPalco(ofertas), [ofertas]);
+  const palco = useMemo(() => escolherPalco(ofertas.filter((o) => o.recente)), [ofertas]);
   const lista = useRef<HTMLElement>(null);
   const temCupom = useMemo(() => ofertas.some((o) => o.cupom), [ofertas]);
 
