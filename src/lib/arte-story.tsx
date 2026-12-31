@@ -210,13 +210,18 @@ function comChamada(modelo: ModeloArte, codigo: string): ModeloArte {
   return codigo ? { ...modelo, subchamada: [modelo.subchamada, `código ${codigo}`].filter(Boolean).join(" · ") } : modelo;
 }
 
-/** Gera a arte do story em JPEG, pronta para o Instagram. `codigo` e o que a pessoa digita na bio ou no direct. */
-export async function gerarArteStory(oferta: DadosArte, base: ModeloArte = lerModeloArte(), codigo = ""): Promise<Buffer> {
+/**
+ * Gera a arte do story em JPEG, pronta para o Instagram. `codigo` e o que a pessoa digita na bio ou no direct.
+ * `layout` e o modelo que saiu de verdade: pode ser o Cartao no lugar do escolhido.
+ */
+export async function gerarArteStory(oferta: DadosArte, base: ModeloArte = lerModeloArte(), codigo = ""): Promise<{ jpeg: Buffer; layout: string }> {
   const modelo = comChamada(base, codigo);
   const png = await fotoDoProduto(oferta.imagem_url);
   const doEstudio = modelo.layout === "rodizio" ? proximoDoRodizio("") : modelo.layout;
   // Sem foto ou sem preco o modelo do Estudio ficaria com um buraco no meio: sai no Cartao
-  if (ehModeloEstudio(doEstudio) && png && oferta.preco > 0) return gerarStoryEstudio(oferta, doEstudio, png, modelo.botao, codigo);
+  if (ehModeloEstudio(doEstudio) && png && oferta.preco > 0) {
+    return { jpeg: await gerarStoryEstudio(oferta, doEstudio, png, modelo.botao, codigo), layout: doEstudio };
+  }
 
   const escuro = modelo.tema === "escuro";
   const cor = {
@@ -488,5 +493,8 @@ export async function gerarArteStory(oferta: DadosArte, base: ModeloArte = lerMo
     }).arrayBuffer()
   );
   // O Instagram so aceita JPEG
-  return sharp(imagem).flatten({ background: fundoJpeg }).jpeg({ quality: 90, mozjpeg: true }).toBuffer();
+  return {
+    jpeg: await sharp(imagem).flatten({ background: fundoJpeg }).jpeg({ quality: 90, mozjpeg: true }).toBuffer(),
+    layout: modelo.layout === "vitrine" || modelo.layout === "etiqueta" ? modelo.layout : "cartao",
+  };
 }

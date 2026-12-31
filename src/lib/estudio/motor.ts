@@ -130,9 +130,9 @@ export function precoFormatado(v: string): string {
   return `R$ ${numeroDoPreco(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-/** "35%" ou "" quando os precos nao dao um desconto de verdade. */
+/** Percentual arredondado, como no resto do sistema (mensagens, vitrine e bio). "" quando os precos nao dao um desconto de verdade. */
 export function descontoDe(old: string, price: string): string {
-  const off = Math.floor(100 * (1 - numeroDoPreco(price) / numeroDoPreco(old)) + 1e-6);
+  const off = Math.round(100 * (1 - numeroDoPreco(price) / numeroDoPreco(old)));
   return off > 0 && off < 100 && numeroDoPreco(price) > 0 ? `${off}%` : "";
 }
 
@@ -205,6 +205,18 @@ function convite(i: number, p: PedidoArte): string {
 
 // ---------- Ofertas (Impacto, Ficha, Noturno, Recorte) e o convite Conversa ----------
 
+/** Centro, largura e giro da foto em cada modelo de oferta, antes dos ajustes de x, y, z e rot. */
+export function lugarDaFoto(layout: number, categoria: number, formato: Formato): { x: number; y: number; w: number; ang: number } {
+  const ext = formato === "story" ? 150 : 0;
+  const yy = formato === "story" ? 285 : 0;
+  return [
+    { x: 534, y: 689 + yy, w: (categoria === 4 ? 683 : 624) + ext * 0.72, ang: -8 },
+    { x: 783, y: 736 + yy, w: 527 + ext * 0.3, ang: 9 },
+    { x: 787, y: 781 + yy, w: 574 + ext * 0.41, ang: -11 },
+    { x: 286, y: 810 + yy, w: 549 + ext * 0.28, ang: -9 },
+  ][layout];
+}
+
 function desenho(ped: PedidoArte): string {
   const d = ped.estado;
   const l = ped.layout;
@@ -255,6 +267,10 @@ function desenho(ped: PedidoArte): string {
       add(`<image xlink:href="${d.img || ped.produto}" x="${x - w / 2}" y="${y - w / 2}" width="${w}" height="${w}" preserveAspectRatio="xMidYMid meet"/>`)
     );
   };
+  const fotoDaOferta = () => {
+    const f = lugarDaFoto(l, ped.categoria, ped.formato);
+    produto(f.x, f.y, f.w, f.ang);
+  };
   const sombra = (x: number, y: number, w: number) => add(`<ellipse fill="url(#shadow)" cx="${x}" cy="${y}" rx="${w}" ry="60"/>`);
   const topo = (neg = false) => {
     const nome = c.n.toUpperCase();
@@ -288,7 +304,7 @@ function desenho(ped: PedidoArte): string {
       tx("OFF", x, y + 0.46 * r, r, 0.32 * r, ink, 0, "middle");
     });
   };
-  const rodape = (f = ESCURA) => tx(d.note, 540, 1292 + bottom, 918, 28, f, 4, "middle");
+  const rodape = (f = ESCURA) => tx(d.note, 540, 1292 + bottom, 918, s ? 34 : 28, f, 4, "middle");
   const beneficios = [d.a, d.b, d.c].filter(Boolean);
   const titulo = d.title.toUpperCase();
   const linha = d.line.toUpperCase();
@@ -310,7 +326,7 @@ function desenho(ped: PedidoArte): string {
     estrela(103, 666 + yy, 43, 4, ESCURA, 0.24);
     estrela(927, 501 + yy, 39, 4, ESCURA, 0.22);
     sombra(530, 982 + bottom, 358);
-    produto(534, 689 + yy, (ped.categoria === 4 ? 683 : 624) + ext * 0.72, -8);
+    fotoDaOferta();
     selo(887, 822 + yy, 123, ESCURA, CREME);
     girar(-5, 208, 927 + bottom, () => {
       const w = Math.min(503, largura(d.line) * 43 + 70);
@@ -337,7 +353,7 @@ function desenho(ped: PedidoArte): string {
       tx(v, 91 + 98, y + 55, 428 - 124, 34, ESCURA);
     });
     sombra(768, 976 + bottom, 305);
-    produto(783, 736 + yy, 527 + ext * 0.3, 9);
+    fotoDaOferta();
     if (promo) {
       girar(6, 905, 509 + shift, () => {
         rect(786, 475 + shift, 229, 75, ESCURA, 40);
@@ -364,7 +380,7 @@ function desenho(ped: PedidoArte): string {
       tx(v, 120, y, 335, 38, CREME);
     });
     sombra(773, 1028 + bottom, 311);
-    produto(787, 781 + yy, 574 + ext * 0.41, -11);
+    fotoDaOferta();
     preco(66, 900 + bottom, 470, 98, CREME);
     if (promo) {
       rect(66, 1020 + bottom, 224, 62, p, 32);
@@ -384,7 +400,7 @@ function desenho(ped: PedidoArte): string {
     });
     tx(d.line, 1009, 502 + shift, 715, 121, ESCURA, 3, "end");
     sombra(296, 1055 + bottom, 329);
-    produto(286, 810 + yy, 549 + ext * 0.28, -9);
+    fotoDaOferta();
     selo(833, 718 + yy, 145, p);
     preco(600, 980 + bottom, 421, 92);
     rect(0, 1110 + bottom, 1080, h - 1110 - bottom, p);

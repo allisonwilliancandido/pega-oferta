@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { recortarFundoBranco, caixaVisivel } from "../src/lib/estudio/recorte.ts";
-import { descontoDe, estadoPadrao, montarSvg, precoFormatado } from "../src/lib/estudio/motor.ts";
+import { contornoGirado, encaixarFoto } from "../src/lib/estudio/encaixe.ts";
+import { lugarDaFoto, descontoDe, estadoPadrao, montarSvg, precoFormatado } from "../src/lib/estudio/motor.ts";
 import {
   MODELOS_ESTUDIO, caberNaRede, categoriaDosNichos, proximaOcorrencia, proximoDoRodizio, textosDaOferta, textosDoStory, tituloCurto, validarEstado, validarProjeto,
 } from "../src/lib/estudio/regras.ts";
@@ -43,6 +44,9 @@ test("precos: formato brasileiro e desconto", () => {
   assert.equal(precoFormatado("1.299"), "R$ 1.299,00");
   assert.equal(precoFormatado("grátis"), "grátis");
   assert.equal(descontoDe("399,90", "259,90"), "35%");
+  // Igual ao desconto_pct do sistema: a arte e a bio mostram o mesmo numero
+  assert.equal(descontoDe("69,90", "51,30"), "27%");
+  assert.equal(descontoDe("100", "99,90"), "");
   assert.equal(descontoDe("100", "120"), "");
   assert.equal(descontoDe("", "120"), "");
 });
@@ -121,4 +125,34 @@ test("story automatico: cupom vai na linha de destaque; sem cupom, vai a loja", 
   assert.equal(com.line, "Cupom LEVEAGORA35");
   assert.equal(com.a, "Oferta no Mercado Livre");
   assert.equal(textosDoStory({ ...o, cupom: "" }).line, "Oferta no Mercado Livre");
+});
+
+test("encaixe: produto de qualquer formato fica inteiro na area livre dos quatro modelos", () => {
+  // Impacto: abaixo do titulo. Ficha e Noturno: a direita dos beneficios. Recorte: a esquerda do preco
+  const limites = [[50, 600, 1030, 1354], [519, 685, 1040, 1375], [536, 712, 1060, 1475], [0, 712, 600, 1470]];
+  for (const [w, h] of [[40, 100], [100, 100], [100, 40], [100, 15], [15, 100]])
+    for (let layout = 0; layout < 4; layout++)
+      for (const desconto of [true, false]) {
+        const f = lugarDaFoto(layout, 4, "story");
+        const c = contornoGirado(new Uint8Array(w * h * 4).fill(255), w, h, f.ang);
+        const a = encaixarFoto(c, layout, 4, desconto);
+        const lado = (f.w * a.z) / 100;
+        const [x1, y1, x2, y2] = limites[layout];
+        const onde = `${w}x${h} modelo ${layout}`;
+        assert.ok(f.x + a.x + c.x1 * lado >= x1 && f.x + a.x + c.x2 * lado <= x2, `${onde}: lados`);
+        assert.ok(f.y + a.y + c.y1 * lado >= y1 && f.y + a.y + c.y2 * lado <= y2, `${onde}: altura`);
+        assert.ok(lado > 150, `${onde}: pequena demais`);
+      }
+});
+
+test("encaixe: mede o produto e nao o quadro da foto", () => {
+  const px = new Uint8Array(100 * 100 * 4);
+  for (let y = 40; y < 60; y++) for (let x = 10; x < 90; x++) px[(y * 100 + x) * 4 + 3] = 255;
+  const c = contornoGirado(px, 100, 100, 0);
+  for (const [k, v] of Object.entries({ x1: -0.4, x2: 0.4, y1: -0.1, y2: 0.1 })) assert.ok(Math.abs(c[k] - v) < 1e-9, k);
+  assert.ok(Number.isFinite(contornoGirado(new Uint8Array(400), 10, 10, 9).x1));
+});
+
+test("titulo nao termina em guarda sem o resto", () => {
+  assert.equal(tituloCurto("Kit6 Saco Organizador Guarda Roupa Dobrável"), "Kit6 Saco Organizador");
 });

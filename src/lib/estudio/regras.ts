@@ -48,8 +48,8 @@ export function tituloCurto(titulo: string, max = 30): string {
     if (`${saida} ${p}`.length > max) break;
     saida += ` ${p}`;
   }
-  // Nao termina pendurado em "de", "com", "para"...
-  return saida.replace(/(\s+(?:de|da|do|das|dos|com|para|p\/|e|em|sem|a|o|por|\+|&))+$/i, "");
+  // Nao termina pendurado em "de", "com", "para"... nem em "guarda" (roupa, chuva, sol)
+  return saida.replace(/(\s+(?:de|da|do|das|dos|com|para|p\/|e|em|sem|a|o|por|guarda|\+|&))+$/i, "");
 }
 
 const reais = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

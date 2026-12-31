@@ -18,6 +18,8 @@ export interface PostComCodigo {
   midia_id: string;
   criado_em: string;
   publicado_em: string;
+  /** Modelo da arte (impacto, ficha, cartao...), para saber qual traz mais resposta. */
+  modelo: string;
   respostas: number;
   visitas: number;
 }
@@ -43,16 +45,21 @@ export function dbCodigos() {
       CREATE INDEX IF NOT EXISTS idx_story_midia ON story_codigos(midia_id);
       CREATE INDEX IF NOT EXISTS idx_story_publicado ON story_codigos(publicado_em);
     `);
+    try {
+      d.exec("ALTER TABLE story_codigos ADD COLUMN modelo TEXT NOT NULL DEFAULT ''");
+    } catch {
+      /* coluna ja existe */
+    }
     pronto = true;
   }
   return d;
 }
 
 /** Separa um codigo para a arte. `publicado` marca que o post saiu mesmo. */
-export function reservarCodigo(ofertaId: string, canal: string, tipo: "story" | "feed" = "story"): { codigo: string; publicado: () => void } {
+export function reservarCodigo(ofertaId: string, canal: string, tipo: "story" | "feed" = "story"): { codigo: string; publicado: (modelo: string) => void } {
   const d = dbCodigos();
-  const publicar = (id: number) => () => {
-    d.prepare("UPDATE story_codigos SET publicado_em = ? WHERE id = ?").run(new Date().toISOString(), id);
+  const publicar = (id: number) => (modelo: string) => {
+    d.prepare("UPDATE story_codigos SET publicado_em = ?, modelo = ? WHERE id = ?").run(new Date().toISOString(), modelo, id);
   };
   const ontem = new Date(Date.now() - 86_400_000).toISOString();
   // Tentativa que falhou: usa o mesmo codigo, sem gastar outro
