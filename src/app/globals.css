@@ -60,6 +60,8 @@
   --sec-vip-fg: #0e7490;
   --sec-monitor-bg: #e0e7ff;
   --sec-monitor-fg: #4338ca;
+  --sec-estudio-bg: #ffe4de;
+  --sec-estudio-fg: #c2412d;
   --sec-redes-bg: #ffe4e6;
   --sec-redes-fg: #be123c;
   --sec-rastreio-bg: #ccfbf1;
@@ -141,6 +143,8 @@
     --sec-vip-fg: #22d3ee;
     --sec-monitor-bg: rgba(99, 102, 241, 0.18);
     --sec-monitor-fg: #818cf8;
+    --sec-estudio-bg: rgba(255, 112, 92, 0.18);
+    --sec-estudio-fg: #ff8f7d;
     --sec-redes-bg: rgba(244, 63, 94, 0.18);
     --sec-redes-fg: #fb7185;
     --sec-rastreio-bg: rgba(20, 184, 166, 0.16);
@@ -203,6 +207,8 @@
   --sec-vip-fg: #22d3ee;
   --sec-monitor-bg: rgba(99, 102, 241, 0.18);
   --sec-monitor-fg: #818cf8;
+  --sec-estudio-bg: rgba(255, 112, 92, 0.18);
+  --sec-estudio-fg: #ff8f7d;
   --sec-redes-bg: rgba(244, 63, 94, 0.18);
   --sec-redes-fg: #fb7185;
   --sec-rastreio-bg: rgba(20, 184, 166, 0.16);

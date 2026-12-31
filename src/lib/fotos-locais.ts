@@ -37,7 +37,7 @@ export function salvarFotoRecebida(base64: string): string {
 }
 
 /** Nome do arquivo se o link for de uma foto guardada pelo pega. */
-function nomeDaFotoLocal(url: string): string {
+export function nomeDaFotoLocal(url: string): string {
   const nome = url.match(/\/api\/fotos\/([^/?#]+)$/)?.[1] || "";
   return NOME.test(nome) ? nome : "";
 }

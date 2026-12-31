@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { Gaveta } from "@/components/ui/gaveta";
 import { GeradorCardModal } from "@/components/gerador-card";
@@ -11,6 +12,7 @@ import {
   ExternalLink,
   Flame,
   Image as ImageIcon,
+  Palette,
   Plus,
   RefreshCw,
   Search,
@@ -581,6 +583,17 @@ export default function OfertasPage() {
                     <ImageIcon className="h-3.5 w-3.5 text-fogo" />
                     <span>Story</span>
                   </button>
+
+                  {o.imagem_url && (
+                    <Link
+                      href={`/estudio?oferta=${encodeURIComponent(o.id)}`}
+                      aria-label="Criar arte no Estúdio"
+                      title="Criar arte no Estúdio"
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-[9px] border border-linha-forte text-tinta-3 hover:border-fogo hover:text-fogo"
+                    >
+                      <Palette className="h-3.5 w-3.5" />
+                    </Link>
+                  )}
 
                   <a
                     href={`/ir/${o.id}`}

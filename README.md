@@ -294,6 +294,7 @@ Motor de grupo de ofertas completo, aberto e grátis. Você baixa, roda no seu c
 - **Disparo** — WhatsApp por QR code (Baileys, vários números), Telegram e vitrine pública. Editor da mensagem com 13 variáveis e prévia no estilo balão do WhatsApp.
 - **Radar de Cupons** — guarda os cupons que aparecem nas ofertas e avisa quando expiram.
 - **Monitor de Preço** — cola um link e o preço que quer pagar. Bateu, a oferta entra pronta.
+- **Estúdio** — monta a arte (feed e story) com a foto de um produto que as fontes trouxeram, ou o convite do grupo, e publica nos grupos e no Instagram: na hora, com horário marcado ou repetindo.
 - **Pedidos VIP** — quem pede um produto no seu privado ("quero air fryer até 300") é avisado quando a oferta aparece.
 - **API** — tudo que importa um agente (Claude Code, n8n, Make, OpenBot) faz por `/api/v1`.
 

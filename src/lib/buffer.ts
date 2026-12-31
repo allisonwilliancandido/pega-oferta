@@ -288,3 +288,35 @@ export async function publicarOfertaNoBuffer(
     return { ok: false, detalhe: e instanceof Error ? e.message : "Falha ao falar com o Buffer." };
   }
 }
+
+/** Publica uma arte pronta do Estudio. No Instagram o formato decide: feed vira post, story vira story. */
+export async function publicarArteNoBuffer(
+  canalId: string,
+  rede: string,
+  formato: "feed" | "story",
+  jpeg: Buffer,
+  texto: string
+): Promise<{ ok: boolean; detalhe: string }> {
+  try {
+    if (!(rede in REDES_BUFFER)) return { ok: false, detalhe: `O pega ainda não publica em ${rede} pelo Buffer.` };
+    const conta = await contaDoCanal(canalId);
+    const input: Record<string, unknown> = {
+      channelId: canalId,
+      schedulingType: "automatic",
+      mode: "shareNow",
+      text: texto,
+      assets: [{ image: { id: await subirImagem(conta, jpeg) } }],
+    };
+    if (rede === "instagram") {
+      input.metadata = { instagram: formato === "story" ? { type: "story", shouldShareToFeed: false } : { type: "post", shouldShareToFeed: true } };
+    }
+    if (rede === "facebook") input.metadata = { facebook: { type: "post" } };
+    const d = await graphql<ResultadoPost>(conta.chave, CRIAR_POST, { input });
+    const post = d.createPost?.post;
+    if (!post) return { ok: false, detalhe: d.createPost?.message || "O Buffer não aceitou o post." };
+    if (post.status === "error") return { ok: false, detalhe: "O Buffer aceitou, mas a rede recusou o post." };
+    return { ok: true, detalhe: rede === "instagram" ? `Publicado no ${formato} do Instagram.` : `Publicado pelo Buffer (${REDES_BUFFER[rede]}).` };
+  } catch (e) {
+    return { ok: false, detalhe: e instanceof Error ? e.message : "Falha ao falar com o Buffer." };
+  }
+}

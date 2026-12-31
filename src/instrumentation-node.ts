@@ -1,6 +1,7 @@
 import { tickPilotoAutomatico } from "./lib/automacao";
 import { vigiarConexaoInterrompida } from "./lib/erros-benignos";
 import { getDbGrupos, rodadaDeEnvios } from "./lib/grupos";
+import { rodadaEstudio } from "./lib/estudio/agenda";
 import { religarLinksSemLoja } from "./lib/religar-links";
 import { rodadaVip } from "./lib/vip";
 
@@ -28,14 +29,27 @@ if (!g.__pilotoTimer) {
   }, 30_000);
 }
 
-// Envio: relogio proprio, cada grupo no ritmo dele (nao espera a busca terminar)
+// Envio: relogio proprio, cada grupo no ritmo dele (nao espera a busca terminar).
+// O Estudio vai antes na mesma rodada: post com hora marcada nao perde a vez para a esteira,
+// e os dois nunca mandam ao mesmo tempo (o intervalo entre envios e um so).
 if (!g.__enviosTimer) {
-  g.__enviosTimer = setInterval(() => {
-    rodadaDeEnvios()
-      .then((r) => {
-        if (r.postadas) console.log(`[envios] ${r.notas.join(" | ")}`);
-      })
-      .catch(() => {});
+  let ocupado = false;
+  g.__enviosTimer = setInterval(async () => {
+    if (ocupado) return;
+    ocupado = true;
+    try {
+      const e = await rodadaEstudio().catch((erro) => {
+        console.error("[estudio] Falha na rodada:", erro);
+        return { enviados: 0 };
+      });
+      if (e.enviados) console.log(`[estudio] ${e.enviados} post(s) enviados`);
+      const r = await rodadaDeEnvios();
+      if (r.postadas) console.log(`[envios] ${r.notas.join(" | ")}`);
+    } catch {
+      /* tenta de novo na proxima rodada */
+    } finally {
+      ocupado = false;
+    }
   }, 20_000);
 }
 

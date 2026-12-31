@@ -439,7 +439,7 @@ export function checarTravas(ofertaId: string, mensagem: string): ResultadoDispa
   return null;
 }
 
-const WA_URL = (process.env.WHATSAPP_URL || "http://127.0.0.1:4320").replace(/\/+$/, "");
+export const WA_URL = (process.env.WHATSAPP_URL || "http://127.0.0.1:4320").replace(/\/+$/, "");
 const enviosGrupoRecentes = new Map<string, number>();
 
 export interface ResultadoDisparoGrupos {
