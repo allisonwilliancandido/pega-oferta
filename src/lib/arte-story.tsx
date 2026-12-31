@@ -10,6 +10,7 @@ import sharp from "sharp";
 import { getDb, type Oferta } from "./db";
 import { ehModeloEstudio, proximoDoRodizio, type ModeloEstudio } from "./estudio/regras";
 import { gerarStoryEstudio } from "./estudio/servidor";
+import { directAtivo } from "./direct/zernio";
 import { fetchSeguro } from "./rede-segura";
 
 export type PosicaoLogo = "esquerda" | "centro" | "direita";
@@ -153,7 +154,7 @@ function fontesPlex() {
 }
 
 /** Foto do produto em PNG (o satori nao le WebP/AVIF). null se nao der para baixar. */
-async function fotoDoProduto(url: string): Promise<Buffer | null> {
+export async function fotoDoProduto(url: string): Promise<Buffer | null> {
   if (!/^https:\/\//i.test(url || "")) return null;
   try {
     const res = await fetchSeguro(url, { signal: AbortSignal.timeout(12_000), headers: { Accept: "image/*" } });
@@ -198,12 +199,24 @@ async function logoPronto(logo: string, altura: number): Promise<string> {
 
 type DadosArte = Pick<Oferta, "titulo" | "loja" | "preco" | "preco_antigo" | "desconto_pct" | "cupom" | "imagem_url"> & { nichos?: string | null };
 
-/** Gera a arte do story em JPEG, pronta para o Instagram. */
-export async function gerarArteStory(oferta: DadosArte, modelo: ModeloArte = lerModeloArte()): Promise<Buffer> {
+/**
+ * Chamada da arte. "Responda QUERO" so aparece com o direct respondendo de verdade: antes disso
+ * a pessoa responderia e ficaria sem o link.
+ */
+function comChamada(modelo: ModeloArte, codigo: string): ModeloArte {
+  if (directAtivo()) {
+    return { ...modelo, botao: "Responda QUERO", chamada: "RESPONDA QUERO", subchamada: `e receba o link${codigo ? ` · código ${codigo}` : ""}` };
+  }
+  return codigo ? { ...modelo, subchamada: [modelo.subchamada, `código ${codigo}`].filter(Boolean).join(" · ") } : modelo;
+}
+
+/** Gera a arte do story em JPEG, pronta para o Instagram. `codigo` e o que a pessoa digita na bio ou no direct. */
+export async function gerarArteStory(oferta: DadosArte, base: ModeloArte = lerModeloArte(), codigo = ""): Promise<Buffer> {
+  const modelo = comChamada(base, codigo);
   const png = await fotoDoProduto(oferta.imagem_url);
   const doEstudio = modelo.layout === "rodizio" ? proximoDoRodizio("") : modelo.layout;
   // Sem foto ou sem preco o modelo do Estudio ficaria com um buraco no meio: sai no Cartao
-  if (ehModeloEstudio(doEstudio) && png && oferta.preco > 0) return gerarStoryEstudio(oferta, doEstudio, png, modelo.botao);
+  if (ehModeloEstudio(doEstudio) && png && oferta.preco > 0) return gerarStoryEstudio(oferta, doEstudio, png, modelo.botao, codigo);
 
   const escuro = modelo.tema === "escuro";
   const cor = {

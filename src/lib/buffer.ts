@@ -5,6 +5,7 @@
  */
 import { getDb, type Oferta } from "./db";
 import { gerarArteStory, modeloDaVez } from "./arte-story";
+import { reservarCodigo } from "./direct/codigos";
 import { textoParaRede } from "./texto-redes";
 
 const API = "https://api.buffer.com";
@@ -268,9 +269,10 @@ export async function publicarOfertaNoBuffer(
 
     const input: Record<string, unknown> = { channelId: canalId, schedulingType: "automatic", mode: "shareNow" };
     const daVez = rede === "instagram" ? modeloDaVez(canalId) : null;
+    const marcado = daVez ? reservarCodigo(oferta.id, canalId) : null;
     if (daVez) {
       // Story: o texto nao aparece, vai so para o historico do Buffer
-      const arte = await gerarArteStory(oferta, daVez.modelo);
+      const arte = await gerarArteStory(oferta, daVez.modelo, marcado?.codigo);
       input.text = oferta.titulo.slice(0, 200);
       input.assets = [{ image: { id: await subirImagem(conta, arte) } }];
       input.metadata = { instagram: { type: "story", shouldShareToFeed: false } };
@@ -285,6 +287,7 @@ export async function publicarOfertaNoBuffer(
     if (!post) return { ok: false, detalhe: d.createPost?.message || "O Buffer não aceitou o post." };
     if (post.status === "error") return { ok: false, detalhe: "O Buffer aceitou, mas a rede recusou o post." };
     daVez?.publicado();
+    marcado?.publicado();
     return { ok: true, detalhe: `Publicado pelo Buffer (${REDES_BUFFER[rede]}).` };
   } catch (e) {
     return { ok: false, detalhe: e instanceof Error ? e.message : "Falha ao falar com o Buffer." };
@@ -297,7 +300,8 @@ export async function publicarArteNoBuffer(
   rede: string,
   formato: "feed" | "story",
   jpeg: Buffer,
-  texto: string
+  texto: string,
+  ofertaId = ""
 ): Promise<{ ok: boolean; detalhe: string }> {
   try {
     if (!(rede in REDES_BUFFER)) return { ok: false, detalhe: `O pega ainda não publica em ${rede} pelo Buffer.` };
@@ -317,6 +321,8 @@ export async function publicarArteNoBuffer(
     const post = d.createPost?.post;
     if (!post) return { ok: false, detalhe: d.createPost?.message || "O Buffer não aceitou o post." };
     if (post.status === "error") return { ok: false, detalhe: "O Buffer aceitou, mas a rede recusou o post." };
+    // A arte do Estudio ja vem pronta, sem codigo escrito; o registro diz de qual oferta e o post
+    if (rede === "instagram" && ofertaId) reservarCodigo(ofertaId, canalId, formato).publicado();
     return { ok: true, detalhe: rede === "instagram" ? `Publicado no ${formato} do Instagram.` : `Publicado pelo Buffer (${REDES_BUFFER[rede]}).` };
   } catch (e) {
     return { ok: false, detalhe: e instanceof Error ? e.message : "Falha ao falar com o Buffer." };

@@ -42,7 +42,8 @@ export async function gerarStoryEstudio(
   oferta: DadosOferta & { nichos?: string | null },
   modelo: ModeloEstudio,
   foto: Buffer,
-  botao: string
+  botao: string,
+  codigo = ""
 ): Promise<Buffer> {
   const layout = MODELOS_ESTUDIO.indexOf(modelo);
   const categoria = categoriaDosNichos(oferta.nichos);
@@ -53,6 +54,7 @@ export async function gerarStoryEstudio(
       ...estadoPadrao(categoria, layout),
       ...textosDoStory(oferta),
       cta: botao,
+      ...(codigo ? { note: `Código ${codigo}  •  Link de afiliado  •  O preço pode mudar` } : {}),
       img: `data:image/png;base64,${png.toString("base64")}`,
       // Foto com fundo proprio entra como um quadrado: menor, para nao cobrir titulo e preco
       z: Math.min(recortada ? 100 : 82, width > height * 1.25 ? LARGA[layout] : 100),

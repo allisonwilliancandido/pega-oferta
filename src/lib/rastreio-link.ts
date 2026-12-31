@@ -31,7 +31,7 @@ const CODIGO_REDE: Record<string, string> = {
 
 /** Sub-ID a partir do destino: codigo do canal + nome, so letras e numeros (a Shopee recusa simbolo). */
 export function subIdDoDestino(jid: string, nome: string): string {
-  if (jid === "bio") return "bio";
+  if (jid === "bio" || jid === "direct") return jid;
   let prefixo = jid.endsWith("@g.us") ? "wa" : "pg";
   let resto = nome || jid;
   // Canal das redes: "Instagram (story) · perfil" vira "ig" + perfil

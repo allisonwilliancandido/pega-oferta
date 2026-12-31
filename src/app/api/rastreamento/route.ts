@@ -3,7 +3,7 @@ import { getDb } from "@/lib/db";
 import { listarGrupos } from "@/lib/grupos";
 import { credenciaisShopee } from "@/lib/shopee-api";
 import { getConfigOperacao } from "@/lib/db";
-import { CODIGO_BIO, JID_BIO, cliquesDesde, lerLinkProprio, linkProprioAtivo, salvarLinkProprio, testarLinkProprio } from "@/lib/link-proprio";
+import { CODIGO_BIO, JID_BIO, JID_DIRECT, cliquesDesde, lerLinkProprio, linkProprioAtivo, salvarLinkProprio, testarLinkProprio } from "@/lib/link-proprio";
 import { rastreioDoDestino, salvarRastreio, sincronizarVendas, ultimaSincronizacao, vendasDesde } from "@/lib/rastreio";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +46,7 @@ function painel(dias: number) {
   const lista = [...grupos.map((g) => ({ jid: g.jid, nome: g.nome, instancia: g.instancia }))];
   // A pagina de link na bio entra como um canal quando o link proprio esta ligado ou ja teve visita
   if (linkProprio.modo !== "nenhum" || cliquesPorDestino.has(JID_BIO)) lista.push({ jid: JID_BIO, nome: "Link na bio", instancia: "bio" });
+  if (cliquesPorDestino.has(JID_DIRECT)) lista.push({ jid: JID_DIRECT, nome: "Direct do Instagram", instancia: "instagram" });
   const canais = lista.map((g) => {
     const r = rastreioDoDestino(g.jid, g.nome);
     const minhas = vendas.filter((v) => v.subid && v.subid === r.subid);
@@ -54,8 +55,8 @@ function painel(dias: number) {
     return {
       jid: g.jid,
       nome: g.nome || g.jid,
-      tipo: g.jid === JID_BIO ? "bio" : g.jid.startsWith("buffer:") ? "rede" : "whatsapp",
-      rede: g.jid === JID_BIO ? "bio" : g.jid.startsWith("buffer:") ? g.instancia : "whatsapp",
+      tipo: g.jid === JID_BIO ? "bio" : g.jid === JID_DIRECT || g.jid.startsWith("buffer:") ? "rede" : "whatsapp",
+      rede: g.jid === JID_BIO ? "bio" : g.jid === JID_DIRECT || g.jid.startsWith("buffer:") ? g.instancia : "whatsapp",
       posts,
       cliques: cliquesPorDestino.get(g.jid)?.total || 0,
       unicos: cliquesPorDestino.get(g.jid)?.unicos || 0,
@@ -205,7 +206,7 @@ export async function POST(req: Request) {
   };
   const dias = body.dias === 7 ? 7 : body.dias === 90 ? 90 : 30;
   if (body.acao === "salvar_canal") {
-    if (body.jid !== JID_BIO && !listarGrupos().some((g) => g.jid === body.jid)) return NextResponse.json({ erro: "Canal não encontrado." }, { status: 404 });
+    if (body.jid !== JID_BIO && body.jid !== JID_DIRECT && !listarGrupos().some((g) => g.jid === body.jid)) return NextResponse.json({ erro: "Canal não encontrado." }, { status: 404 });
     const erro = salvarRastreio(String(body.jid), {
       amazon_tag: body.amazon_tag,
       ml_link: body.ml_link,

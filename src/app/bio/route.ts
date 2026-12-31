@@ -1,7 +1,9 @@
 import { getDb, type Oferta } from "@/lib/db";
 import { lerModeloArte } from "@/lib/arte-story";
 import { limparTituloOferta } from "@/lib/parser";
-import { CODIGO_BIO, JID_BIO, codigoPara, lerLinkProprio, linkProprioAtivo, registrarClique } from "@/lib/link-proprio";
+import { codigosDasOfertas, ofertaPublica, postDoCodigo } from "@/lib/direct/codigos";
+import { normalizarCodigo } from "@/lib/direct/regras";
+import { CODIGO_BIO, JID_BIO, JID_DIRECT, codigoPara, lerLinkProprio, linkProprioAtivo, registrarClique } from "@/lib/link-proprio";
 import { linkDoDestino } from "@/lib/rastreio";
 import { aparelhoDoUa, ehRobo, lojaDoLink } from "@/lib/rastreio-link";
 
@@ -29,21 +31,21 @@ function ofertasDosStories(): Oferta[] {
 }
 
 /** Link de cada oferta na bio: o guardado, ou um novo com a identificacao da bio (no maximo 8 novos por visita). */
-async function linksDaBio(ofertas: Oferta[]): Promise<Map<string, string>> {
+async function linksDaBio(ofertas: Oferta[], canal: string): Promise<Map<string, string>> {
   const db = getDb();
   const cfg = lerLinkProprio();
   const ativo = linkProprioAtivo(cfg);
   const mapa = new Map<string, string>();
   const novas: Oferta[] = [];
   for (const o of ofertas) {
-    const salvo = db.prepare("SELECT codigo, url FROM links_curtos WHERE oferta_id = ? AND jid = ?").get(o.id, JID_BIO) as { codigo: string; url: string } | undefined;
+    const salvo = db.prepare("SELECT codigo, url FROM links_curtos WHERE oferta_id = ? AND jid = ?").get(o.id, canal) as { codigo: string; url: string } | undefined;
     if (salvo) mapa.set(o.id, salvo.url + "\u0000" + salvo.codigo);
     else novas.push(o);
   }
   await Promise.all(
     novas.slice(0, 8).map(async (o) => {
-      const url = await linkDoDestino(o, JID_BIO, "Link na bio", "instagram");
-      mapa.set(o.id, url + "\u0000" + codigoPara(o.id, JID_BIO, url));
+      const url = await linkDoDestino(o, canal, canal === JID_BIO ? "Link na bio" : "Direct do Instagram", "instagram");
+      mapa.set(o.id, url + "\u0000" + codigoPara(o.id, canal, url));
     })
   );
   const final = new Map<string, string>();
@@ -68,8 +70,19 @@ export async function GET(req: Request) {
   const modelo = lerModeloArte();
   const marca = (getDb().prepare("SELECT nome FROM marcas ORDER BY criado_em ASC LIMIT 1").get() as { nome: string } | undefined)?.nome || "Ofertas";
   const nome = modelo.arroba ? modelo.arroba.replace(/^@?/, "@") : marca;
-  const ofertas = ofertasDosStories();
-  const links = await linksDaBio(ofertas);
+  const busca = new URL(req.url).searchParams;
+  const pedido = (busca.get("c") || "").trim().slice(0, 40);
+  const codigo = normalizarCodigo(pedido);
+  // Quem digitou um produto no lugar do codigo cai na busca por nome
+  const procura = pedido && !codigo ? pedido : "";
+  const post = postDoCodigo(codigo);
+  const pedida = ofertaPublica(post?.oferta_id || busca.get("p") || "");
+  const dosStories = ofertasDosStories();
+  const ofertas = pedida ? [pedida, ...dosStories.filter((o) => o.id !== pedida.id)] : dosStories;
+  const links = await linksDaBio(ofertas, busca.has("d") ? JID_DIRECT : JID_BIO);
+  const codigos = codigosDasOfertas(ofertas.map((o) => o.id));
+  if (pedida && post) codigos.set(pedida.id, post.codigo);
+  const destaque = pedida ? "A oferta que você pediu" : "Último story";
   const cor = /^#[0-9a-f]{6}$/i.test(modelo.cor) ? modelo.cor : "#b45309";
   const logo = /^data:image\/(png|jpeg|webp|svg\+xml);base64,/i.test(modelo.logo) ? modelo.logo : "";
 
@@ -79,13 +92,15 @@ export async function GET(req: Request) {
       const titulo = limparTituloOferta(o.titulo) || o.titulo;
       const temAntigo = Boolean(o.preco_antigo && o.preco_antigo > o.preco);
       const loja = NOME_LOJA[o.loja] || "loja";
-      return `<li class="card">
+      const cod = codigos.get(o.id) || "";
+      return `<li class="card${i === 0 ? " destaque" : ""}" data-busca="${esc(`${cod} ${titulo} ${loja}`)}">
   <a class="foto" href="${esc(linkSeguro(links.get(o.id) || o.url_afiliado))}" rel="sponsored noopener" tabindex="-1" aria-hidden="true">
     ${o.imagem_url && /^https:/.test(o.imagem_url) ? `<img src="${esc(o.imagem_url)}" alt="" ${i > 3 ? 'loading="lazy"' : ""}>` : `<span class="sem-foto">${esc(loja)}</span>`}
     ${o.desconto_pct ? `<span class="selo">-${o.desconto_pct}%</span>` : ""}
   </a>
   <div class="info">
-    <span class="loja">${esc(loja)}</span>
+    ${i === 0 ? `<span class="etiqueta">${destaque}</span>` : ""}
+    <span class="loja">${esc(loja)}${cod ? `<b class="cod">${esc(cod)}</b>` : ""}</span>
     <h2>${esc(titulo)}</h2>
     <p class="preco">${o.preco > 0 ? `<strong>${reais(o.preco)}</strong>` : ""}${temAntigo ? ` <s>${reais(o.preco_antigo as number)}</s>` : ""}</p>
     ${o.cupom ? `<button class="cupom" type="button" data-cupom="${esc(o.cupom)}">Cupom <b>${esc(o.cupom)}</b><span>copiar</span></button>` : ""}
@@ -132,6 +147,15 @@ export async function GET(req: Request) {
   .cupom span { color: var(--cor); font-weight: 700; }
   .ir { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: auto; border-radius: 12px; background: var(--cor); color: #fff; font-weight: 700; text-decoration: none; font-size: 14px; }
   .ir:active { transform: scale(.98); }
+  .busca { max-width: 760px; margin: 0 auto; padding: 0 14px 14px; }
+  .busca input { width: 100%; min-height: 48px; font: inherit; font-size: 16px; color: var(--tinta); background: transparent; border: 1.5px solid var(--linha); border-radius: 14px; padding: 0 16px; }
+  .busca input:focus { outline: none; border-color: var(--cor); }
+  .aviso { max-width: 760px; margin: 0 auto; padding: 0 20px 14px; color: var(--tinta-2); font-size: 14px; }
+  .etiqueta { font-size: 12px; font-weight: 700; color: var(--tinta-2); }
+  .cod { float: right; color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+  .destaque { box-shadow: 0 0 0 2px var(--cor); }
+  @media (min-width: 560px) { .destaque { grid-column: 1 / -1; grid-template-columns: 240px 1fr; } .destaque h2 { font-size: 18px; } .destaque .preco strong { font-size: 28px; } }
+  [hidden] { display: none !important; }
   .vazio { text-align: center; color: var(--tinta-2); padding: 48px 24px; }
   footer { text-align: center; color: var(--tinta-2); font-size: 12px; padding: 0 20px max(28px, env(safe-area-inset-bottom)); }
 </style>
@@ -142,9 +166,24 @@ export async function GET(req: Request) {
   <h1>${esc(nome)}</h1>
   <p>${ofertas.length ? `As ${ofertas.length} ofertas que passaram nos stories` : "Ofertas dos stories"}</p>
 </header>
+${ofertas.length ? `<form class="busca" action="/bio" role="search"><input type="search" name="c" value="${esc(procura)}" placeholder="Código da arte (ex.: K47) ou produto" aria-label="Buscar por código ou produto" autocomplete="off" maxlength="40">${busca.has("d") ? '<input type="hidden" name="d" value="1">' : ""}</form>` : ""}
+${codigo && !pedida ? `<p class="aviso">Não achei o código ${esc(codigo)}. Confira na arte do story ou procure pelo nome do produto.</p>` : ""}
+<p class="aviso" id="nada" role="status" hidden>Nenhuma oferta da lista com essa busca. Se for um código, toque em buscar no teclado.</p>
 ${ofertas.length ? `<ul>${cards}</ul>` : `<p class="vazio">Nenhuma oferta nos stories desta semana. Volte mais tarde.</p>`}
 <footer>Preços e estoque podem mudar a qualquer momento. Contém links de afiliado.</footer>
 <script>
+(function () {
+  var campo = document.querySelector(".busca input"); if (!campo) return;
+  var cards = [].slice.call(document.querySelectorAll(".card"));
+  var limpar = function (t) { return t.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().trim(); };
+  var textos = cards.map(function (c) { return limpar(c.dataset.busca); });
+  function filtrar() {
+    var partes = limpar(campo.value).split(/\\s+/).filter(Boolean), achou = 0;
+    cards.forEach(function (c, i) { var ok = partes.every(function (p) { return textos[i].indexOf(p) >= 0; }); c.hidden = !ok; if (ok) achou++; });
+    document.getElementById("nada").hidden = achou > 0;
+  }
+  campo.addEventListener("input", filtrar); if (campo.value) filtrar();
+})();
 document.addEventListener("click", function (e) {
   var b = e.target.closest && e.target.closest(".cupom");
   if (!b) return;

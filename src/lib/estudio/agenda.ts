@@ -335,7 +335,7 @@ async function enviarUm(a: LinhaAgenda, d: DestinoAgenda): Promise<Resultado & {
   const r =
     d.rede === "whatsapp"
       ? await enviarWhatsapp(d, foto.buf, texto)
-      : await publicarArteNoBuffer(d.id.slice(PREFIXO_BUFFER.length), d.rede, d.formato, foto.buf, texto || a.nome);
+      : await publicarArteNoBuffer(d.id.slice(PREFIXO_BUFFER.length), d.rede, d.formato, foto.buf, texto || a.nome, a.oferta_id);
   return { ...r, texto };
 }
 

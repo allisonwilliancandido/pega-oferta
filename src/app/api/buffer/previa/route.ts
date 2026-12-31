@@ -31,7 +31,7 @@ export async function POST(req: Request) {
   ) as Oferta | undefined;
 
   try {
-    const jpeg = await gerarArteStory(oferta || EXEMPLO, r.modelo);
+    const jpeg = await gerarArteStory(oferta || EXEMPLO, r.modelo, "K47");
     return new Response(new Uint8Array(jpeg), {
       headers: { "Content-Type": "image/jpeg", "Cache-Control": "no-store" },
     });

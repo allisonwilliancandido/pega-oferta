@@ -8,10 +8,11 @@ import { AbaCanais } from "@/components/redes/aba-canais";
 import { AbaArte } from "@/components/redes/aba-arte";
 import { AbaTextos } from "@/components/redes/aba-textos";
 import { AbaPosts } from "@/components/redes/aba-posts";
+import { AbaDirect } from "@/components/redes/aba-direct";
 import { AbaContas, FormChave } from "@/components/redes/aba-contas";
 
-type Aba = "canais" | "arte" | "textos" | "posts" | "contas";
-const ABAS: Aba[] = ["canais", "arte", "textos", "posts", "contas"];
+type Aba = "canais" | "arte" | "textos" | "posts" | "contas" | "direct";
+const ABAS: Aba[] = ["canais", "arte", "textos", "posts", "direct", "contas"];
 
 export default function OutrasRedesPage() {
   const [estado, setEstado] = useState<Estado | null>(null);
@@ -284,6 +285,7 @@ export default function OutrasRedesPage() {
             ["arte", "Arte do story", null, modeloMudou],
             ["textos", "Textos", null, false],
             ["posts", "Posts", estado.resumo.total, estado.resumo.erros_24h > 0],
+            ["direct", "Direct (Zernio)", null, false],
             ["contas", "Contas Buffer", estado.contas.length, contasComErro > 0],
           ] as const
         ).map(([id, nome, n, ponto]) => (
@@ -322,6 +324,7 @@ export default function OutrasRedesPage() {
         )}
         {aba === "textos" && <AbaTextos estado={estado} />}
         {aba === "posts" && <AbaPosts estado={estado} recarregar={versaoPosts} />}
+        {aba === "direct" && <AbaDirect />}
         {aba === "contas" && <AbaContas estado={estado} acao={acao} ocupado={ocupado} />}
       </div>
     </div>

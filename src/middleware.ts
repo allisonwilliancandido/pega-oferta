@@ -17,6 +17,8 @@ export const config = {
 const ROTAS_PUBLICAS: Array<{ metodos: string[]; rota: RegExp }> = [
   { metodos: ["GET", "POST"], rota: /^\/api\/auth\/?$/ },
   { metodos: ["POST"], rota: /^\/api\/cupons\/[^/]+\/reportar\/?$/ },
+  // Avisos do Zernio (direct do Instagram): a rota confere a assinatura
+  { metodos: ["POST"], rota: /^\/api\/zernio\/webhook\/?$/ },
   // Foto de oferta guardada pelo pega: Telegram e Evolution baixam sem login
   { metodos: ["GET", "HEAD"], rota: /^\/api\/fotos\/[a-f0-9]{32}\.(?:jpg|png|webp)$/ },
 ];

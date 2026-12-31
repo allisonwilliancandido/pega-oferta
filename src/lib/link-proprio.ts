@@ -23,6 +23,8 @@ const PADRAO: ConfigLinkProprio = { modo: "nenhum", url: "", lojas: ["shopee", "
 /** Codigo do link na bio (as visitas da pagina ficam na mesma tabela de cliques). */
 export const CODIGO_BIO = "@bio";
 export const JID_BIO = "bio";
+/** Cliques de quem chegou pela resposta automatica do direct. */
+export const JID_DIRECT = "direct";
 
 let pronto = false;
 function db() {

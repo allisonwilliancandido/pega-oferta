@@ -1,6 +1,7 @@
 import { tickPilotoAutomatico } from "./lib/automacao";
 import { vigiarConexaoInterrompida } from "./lib/erros-benignos";
 import { getDbGrupos, rodadaDeEnvios } from "./lib/grupos";
+import { cuidarDoDirect } from "./lib/direct/fila";
 import { rodadaEstudio } from "./lib/estudio/agenda";
 import { religarLinksSemLoja } from "./lib/religar-links";
 import { rodadaVip } from "./lib/vip";
@@ -20,6 +21,7 @@ const g = globalThis as typeof globalThis & {
   __enviosTimer?: ReturnType<typeof setInterval>;
   __linksTimer?: ReturnType<typeof setInterval>;
   __vipTimer?: ReturnType<typeof setInterval>;
+  __directTimer?: ReturnType<typeof setInterval>;
 };
 
 // Busca de ofertas: no ritmo que a pessoa configurou
@@ -68,5 +70,12 @@ if (!g.__vipTimer) {
         if (r.enviado) console.log(`[vip] ${r.nota}`);
       })
       .catch(() => {});
+  }, 30_000);
+}
+
+// Direct do Instagram: a resposta sai na hora em que a mensagem chega; aqui so retoma o que ficou para tras
+if (!g.__directTimer) {
+  g.__directTimer = setInterval(() => {
+    cuidarDoDirect().catch(() => {});
   }, 30_000);
 }
