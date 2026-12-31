@@ -22,6 +22,9 @@ function medir(texto: string, k: number): number {
   return fontes[k].getAdvanceWidth(texto, 100);
 }
 
+/** Tamanho (%) da foto deitada em cada modelo: no tamanho cheio ela cobre os textos ao lado ou sai da arte. */
+const LARGA = [100, 80, 76, 88];
+
 /** Tira o fundo branco e a sobra em volta, como a tela do Estudio faz. */
 async function recortar(png: Buffer): Promise<{ png: Buffer; recortada: boolean }> {
   const { data, info } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -44,6 +47,7 @@ export async function gerarStoryEstudio(
   const layout = MODELOS_ESTUDIO.indexOf(modelo);
   const categoria = categoriaDosNichos(oferta.nichos);
   const { png, recortada } = await recortar(foto);
+  const { width = 1, height = 1 } = await sharp(png).metadata();
   const svg = montarSvg({
     estado: {
       ...estadoPadrao(categoria, layout),
@@ -51,7 +55,7 @@ export async function gerarStoryEstudio(
       cta: botao,
       img: `data:image/png;base64,${png.toString("base64")}`,
       // Foto com fundo proprio entra como um quadrado: menor, para nao cobrir titulo e preco
-      z: recortada ? 100 : 82,
+      z: Math.min(recortada ? 100 : 82, width > height * 1.25 ? LARGA[layout] : 100),
     },
     categoria,
     layout,
