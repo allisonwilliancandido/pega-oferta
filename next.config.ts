@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
-  serverExternalPackages: ["node:sqlite", "playwright-core"],
+  serverExternalPackages: ["node:sqlite", "playwright-core", "@resvg/resvg-js"],
 };
 
 export default nextConfig;

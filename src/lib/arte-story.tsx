@@ -8,12 +8,16 @@ import path from "node:path";
 import { ImageResponse } from "next/og";
 import sharp from "sharp";
 import { getDb, type Oferta } from "./db";
+import { ehModeloEstudio, proximoDoRodizio, type ModeloEstudio } from "./estudio/regras";
+import { gerarStoryEstudio } from "./estudio/servidor";
 import { fetchSeguro } from "./rede-segura";
 
 export type PosicaoLogo = "esquerda" | "centro" | "direita";
 /** Cartao: foto num cartao branco. Vitrine: foto grande e faixa colorida com o preco. Etiqueta: preco numa etiqueta inclinada. */
-export type LayoutArte = "cartao" | "vitrine" | "etiqueta";
-export const LAYOUTS_ARTE: LayoutArte[] = ["cartao", "vitrine", "etiqueta"];
+type LayoutSimples = "cartao" | "vitrine" | "etiqueta";
+/** Os quatro do Estudio tem cor pela categoria e logo proprios. Rodizio: um deles por story, em ordem. */
+export type LayoutArte = LayoutSimples | ModeloEstudio | "rodizio";
+const layoutValido = (v: unknown): v is LayoutArte => ["cartao", "vitrine", "etiqueta", "rodizio"].includes(v as string) || ehModeloEstudio(v);
 
 export interface ModeloArte {
   layout: LayoutArte;
@@ -29,6 +33,8 @@ export interface ModeloArte {
   arroba: string;
   chamada: string;
   subchamada: string;
+  /** Texto do botao nos modelos do Estudio. */
+  botao: string;
 }
 
 export const MODELO_PADRAO: ModeloArte = {
@@ -41,6 +47,7 @@ export const MODELO_PADRAO: ModeloArte = {
   arroba: "",
   chamada: "ENTRE NO NOSSO GRUPO",
   subchamada: "link na bio",
+  botao: "Link na bio",
 };
 
 const CHAVE = "arte_story_modelo";
@@ -64,7 +71,7 @@ export function validarModelo(bruto: unknown): { modelo: ModeloArte } | { erro: 
   if (arroba && !/^[A-Za-z0-9._]{1,30}$/.test(arroba)) return { erro: "@ do perfil inválido." };
   return {
     modelo: {
-      layout: LAYOUTS_ARTE.includes(b.layout as LayoutArte) ? (b.layout as LayoutArte) : "cartao",
+      layout: layoutValido(b.layout) ? b.layout : "cartao",
       tema: b.tema === "escuro" ? "escuro" : "claro",
       cor: cor.toLowerCase(),
       logo,
@@ -73,6 +80,7 @@ export function validarModelo(bruto: unknown): { modelo: ModeloArte } | { erro: 
       arroba: arroba ? `@${arroba}` : "",
       chamada: texto(b.chamada, MODELO_PADRAO.chamada, 28) || MODELO_PADRAO.chamada,
       subchamada: texto(b.subchamada, MODELO_PADRAO.subchamada, 40),
+      botao: texto(b.botao, MODELO_PADRAO.botao, 18) || MODELO_PADRAO.botao,
     },
   };
 }
@@ -92,6 +100,34 @@ export function salvarModeloArte(modelo: ModeloArte) {
   getDb()
     .prepare("INSERT INTO configuracoes (chave, valor) VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor")
     .run(CHAVE, JSON.stringify(modelo));
+}
+
+const CHAVE_RODIZIO = "arte_story_rodizio";
+
+/** Ultimo modelo que saiu em cada canal. */
+function lerRodizio(): Record<string, string> {
+  const row = getDb().prepare("SELECT valor FROM configuracoes WHERE chave = ?").get(CHAVE_RODIZIO) as { valor: string } | undefined;
+  try {
+    const d = JSON.parse(row?.valor || "{}");
+    return d && typeof d === "object" ? d : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Modelo do proximo story do canal. `publicado` faz o rodizio andar: so se chama quando o post saiu. */
+export function modeloDaVez(canalId: string): { modelo: ModeloArte; publicado: () => void } {
+  const modelo = lerModeloArte();
+  if (modelo.layout !== "rodizio") return { modelo, publicado: () => {} };
+  const layout = proximoDoRodizio(lerRodizio()[canalId]);
+  return {
+    modelo: { ...modelo, layout },
+    publicado: () => {
+      getDb()
+        .prepare("INSERT INTO configuracoes (chave, valor) VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor")
+        .run(CHAVE_RODIZIO, JSON.stringify({ ...lerRodizio(), [canalId]: layout }));
+    },
+  };
 }
 
 const LOJAS: Record<string, string> = {
@@ -116,21 +152,20 @@ function fontesPlex() {
   return fontes;
 }
 
-/** Foto do produto como PNG em data URI (o satori nao le WebP/AVIF). Vazio se nao der para baixar. */
-async function fotoDoProduto(url: string): Promise<string> {
-  if (!/^https:\/\//i.test(url || "")) return "";
+/** Foto do produto em PNG (o satori nao le WebP/AVIF). null se nao der para baixar. */
+async function fotoDoProduto(url: string): Promise<Buffer | null> {
+  if (!/^https:\/\//i.test(url || "")) return null;
   try {
     const res = await fetchSeguro(url, { signal: AbortSignal.timeout(12_000), headers: { Accept: "image/*" } });
-    if (!res.ok || !/^image\//i.test(res.headers.get("content-type") || "")) return "";
+    if (!res.ok || !/^image\//i.test(res.headers.get("content-type") || "")) return null;
     const bytes = Buffer.from(await res.arrayBuffer());
-    if (bytes.length > 15 * 1024 * 1024) return "";
-    const png = await sharp(bytes, { limitInputPixels: 40_000_000 })
+    if (bytes.length > 15 * 1024 * 1024) return null;
+    return await sharp(bytes, { limitInputPixels: 40_000_000 })
       .resize(1000, 1000, { fit: "inside", withoutEnlargement: true })
       .png()
       .toBuffer();
-    return `data:image/png;base64,${png.toString("base64")}`;
   } catch {
-    return "";
+    return null;
   }
 }
 
@@ -161,10 +196,15 @@ async function logoPronto(logo: string, altura: number): Promise<string> {
   }
 }
 
-type DadosArte = Pick<Oferta, "titulo" | "loja" | "preco" | "preco_antigo" | "desconto_pct" | "cupom" | "imagem_url">;
+type DadosArte = Pick<Oferta, "titulo" | "loja" | "preco" | "preco_antigo" | "desconto_pct" | "cupom" | "imagem_url"> & { nichos?: string | null };
 
 /** Gera a arte do story em JPEG, pronta para o Instagram. */
 export async function gerarArteStory(oferta: DadosArte, modelo: ModeloArte = lerModeloArte()): Promise<Buffer> {
+  const png = await fotoDoProduto(oferta.imagem_url);
+  const doEstudio = modelo.layout === "rodizio" ? proximoDoRodizio("") : modelo.layout;
+  // Sem foto ou sem preco o modelo do Estudio ficaria com um buraco no meio: sai no Cartao
+  if (ehModeloEstudio(doEstudio) && png && oferta.preco > 0) return gerarStoryEstudio(oferta, doEstudio, png, modelo.botao);
+
   const escuro = modelo.tema === "escuro";
   const cor = {
     fundo: escuro ? "#141210" : "#f7f5f0",
@@ -173,10 +213,8 @@ export async function gerarArteStory(oferta: DadosArte, modelo: ModeloArte = ler
     chamadaFundo: escuro ? modelo.cor : "#1c1917",
     chamadaApagado: escuro ? "rgba(255,255,255,0.82)" : "#e7e2da",
   };
-  const [foto, logo] = await Promise.all([
-    fotoDoProduto(oferta.imagem_url),
-    modelo.logo ? logoPronto(modelo.logo, modelo.logo_altura) : Promise.resolve(""),
-  ]);
+  const foto = png ? `data:image/png;base64,${png.toString("base64")}` : "";
+  const logo = modelo.logo ? await logoPronto(modelo.logo, modelo.logo_altura) : "";
   const loja = (LOJAS[oferta.loja] || oferta.loja || "").toUpperCase();
   const topo = [modelo.arroba || "OFERTA", loja].filter(Boolean).join(" · ");
   const antigo = oferta.preco_antigo && oferta.preco_antigo > oferta.preco ? oferta.preco_antigo : null;
@@ -426,7 +464,7 @@ export async function gerarArteStory(oferta: DadosArte, modelo: ModeloArte = ler
   const fundoJpeg = modelo.layout === "vitrine" ? "#ffffff" : cor.fundo;
 
   const { r, b } = fontesPlex();
-  const png = Buffer.from(
+  const imagem = Buffer.from(
     await new ImageResponse(arte, {
       width: 1080,
       height: 1920,
@@ -437,5 +475,5 @@ export async function gerarArteStory(oferta: DadosArte, modelo: ModeloArte = ler
     }).arrayBuffer()
   );
   // O Instagram so aceita JPEG
-  return sharp(png).flatten({ background: fundoJpeg }).jpeg({ quality: 90, mozjpeg: true }).toBuffer();
+  return sharp(imagem).flatten({ background: fundoJpeg }).jpeg({ quality: 90, mozjpeg: true }).toBuffer();
 }

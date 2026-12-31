@@ -590,6 +590,34 @@ export function moverNaEsteira(jid: string, ofertaId: string, para: "fila" | "de
     .run(jid, ofertaId, para, para === "descartada" ? "Descartada por você" : "", new Date().toISOString(), new Date().toISOString());
 }
 
+/** A oferta ja saiu neste destino por fora da esteira (Estudio): sai da fila para nao ir de novo. */
+export function marcarEnviadaNaEsteira(jid: string, ofertaId: string) {
+  if (!ofertaId || !grupoPorJid(jid)) return;
+  const agora = new Date().toISOString();
+  getDbGrupos()
+    .prepare(
+      `INSERT INTO grupo_esteira (jid, oferta_id, status, motivo, manual, criado_em, atualizado_em)
+       VALUES (?, ?, 'enviada', '', 0, ?, ?)
+       ON CONFLICT(jid, oferta_id) DO UPDATE SET status = 'enviada', motivo = '', atualizado_em = excluded.atualizado_em`
+    )
+    .run(jid, ofertaId, agora, agora);
+}
+
+/** Ofertas com post marcado no Estudio para este destino: a esteira espera, senao sairiam duas vezes. */
+function reservadasNoEstudio(jid: string): Set<string> {
+  const db = getDbGrupos();
+  // A tabela nasce no primeiro uso do Estudio
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'estudio_agenda'").get()) return new Set();
+  const linhas = db
+    .prepare(
+      `SELECT a.oferta_id, a.destinos FROM estudio_agenda a
+       WHERE a.oferta_id != '' AND a.status != 'pausado'
+         AND (a.status = 'ativo' OR EXISTS (SELECT 1 FROM estudio_fila f WHERE f.agenda_id = a.id AND f.status IN ('pendente', 'enviando')))`
+    )
+    .all() as Array<{ oferta_id: string; destinos: string }>;
+  return new Set(linhas.filter((l) => (JSON.parse(l.destinos) as Array<{ id: string }>).some((d) => d.id === jid)).map((l) => l.oferta_id));
+}
+
 /** A trava so pediu pra esperar o intervalo entre envios: tenta de novo na proxima volta do relogio. */
 const RE_ESPERA_INTERVALO = /^Intervalo de \d+s entre envios/;
 
@@ -636,7 +664,7 @@ async function enviarUma(
 }
 
 /** Nas outras redes sai a melhor nota da fila, nao a mais nova (empate: a mais nova). */
-function melhoresDaFila(jid: string, desde: string, quantidade: number): string[] {
+function melhoresDaFila(jid: string, desde: string, quantidade: number, reservadas: Set<string>): string[] {
   const fila = getDbGrupos()
     .prepare(
       `SELECT o.id, o.titulo, o.loja, o.preco, o.preco_antigo, o.desconto_pct, o.cupom, o.imagem_url, o.criado_em
@@ -646,6 +674,7 @@ function melhoresDaFila(jid: string, desde: string, quantidade: number): string[
     )
     .all(jid, desde) as unknown as Array<DadosNota & { id: string; criado_em: string }>;
   return fila
+    .filter((o) => !reservadas.has(o.id))
     .map((o) => ({ id: o.id, nota: notaOferta(o).nota, criado_em: o.criado_em }))
     .sort((a, b) => b.nota - a.nota || b.criado_em.localeCompare(a.criado_em))
     .slice(0, quantidade)
@@ -679,10 +708,11 @@ export async function enviarDoGrupo(
   const horas = Number(getConfigOperacao().expirar_ofertas_horas) || 0;
   const desde = horas > 0 ? new Date(Date.now() - horas * 3600_000).toISOString() : "";
   const quantidade = Math.max(1, opcoes.quantidade ?? g.por_ciclo);
+  const reservadas = reservadasNoEstudio(jid);
   const ids = opcoes.ofertaId
     ? [opcoes.ofertaId]
     : ehDestinoRede(jid)
-      ? melhoresDaFila(jid, desde, quantidade)
+      ? melhoresDaFila(jid, desde, quantidade, reservadas)
       : (
         db
           .prepare(
@@ -690,8 +720,11 @@ export async function enviarDoGrupo(
              WHERE x.jid = ? AND x.status = 'fila' AND o.status != 'descartada' AND o.criado_em >= ?
              ORDER BY o.criado_em DESC LIMIT ?`
           )
-          .all(jid, desde, quantidade) as Array<{ oferta_id: string }>
-      ).map((r) => r.oferta_id);
+          .all(jid, desde, quantidade + reservadas.size) as Array<{ oferta_id: string }>
+      )
+        .map((r) => r.oferta_id)
+        .filter((id) => !reservadas.has(id))
+        .slice(0, quantidade);
   let enviadas = 0;
   let esperando = false;
   let detalhe = ids.length ? "" : "A fila desse grupo está vazia.";

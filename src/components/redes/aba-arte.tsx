@@ -1,13 +1,33 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { AlignCenter, AlignLeft, AlignRight, ChevronLeft, ChevronRight, Heart, ImagePlus, Send, Trash2 } from "lucide-react";
-import { botao, botaoForte, reais, type Acao, type Estado, type Layout, type Modelo } from "./comum";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { AlignCenter, AlignLeft, AlignRight, ChevronLeft, ChevronRight, Heart, ImagePlus, Send, Shuffle, Trash2 } from "lucide-react";
+import { botao, botaoForte, reais, type Acao, type Estado, type Modelo } from "./comum";
+import { MODELOS_ESTUDIO, ehModeloEstudio, type ModeloEstudio } from "@/lib/estudio/regras";
 
 const CORES = ["#b45309", "#e11d48", "#db2777", "#7c3aed", "#2563eb", "#0891b2", "#059669", "#0f0f0f"];
 
-/** Miniatura de cada modelo de arte, desenhada com a cor escolhida. */
-function Miniatura({ layout, cor, escuro }: { layout: Layout; cor: string; escuro: boolean }) {
+const NOME_ESTUDIO: Record<ModeloEstudio, string> = { impacto: "Impacto", ficha: "Ficha", noturno: "Noturno", recorte: "Recorte" };
+
+function OpcaoModelo({ nome, desc, ativo, onClick, children }: { nome: string; desc: string; ativo: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={ativo}
+      title={desc}
+      onClick={onClick}
+      className={`group flex flex-col items-center gap-2 rounded-[14px] p-2 transition ${ativo ? "bg-rebaixo ring-2 ring-tinta" : "hover:bg-rebaixo"}`}
+    >
+      <span className="block aspect-[9/16] w-full max-w-[96px] overflow-hidden rounded-[10px] ring-1 ring-linha transition group-hover:-translate-y-0.5">{children}</span>
+      <span className="text-xs font-semibold text-tinta">{nome}</span>
+    </button>
+  );
+}
+
+/** Miniatura dos modelos simples, desenhada com a cor escolhida. */
+function Miniatura({ layout, cor, escuro }: { layout: "cartao" | "vitrine" | "etiqueta"; cor: string; escuro: boolean }) {
   const fundo = escuro ? "#141210" : "#f7f5f0";
   const texto = escuro ? "#f5f1ea" : "#181614";
   const linha = (w: string, c = texto, h = 3) => <span className="block rounded-full" style={{ width: w, height: h, background: c, opacity: 0.85 }} />;
@@ -69,6 +89,10 @@ export function AbaArte({
   const urlAtual = useRef("");
   const exemplo = estado.exemplos[indice];
   const salvo = JSON.stringify(modelo) === JSON.stringify(estado.modelo);
+  const rodizio = modelo.layout === "rodizio";
+  const doEstudio = rodizio || ehModeloEstudio(modelo.layout);
+  // No rodizio, cada oferta da previa mostra o modelo seguinte
+  const layoutPrevia = rodizio ? MODELOS_ESTUDIO[indice % MODELOS_ESTUDIO.length] : modelo.layout;
   const instagram = estado.canais.find((c) => c.rede === "instagram");
   const perfil = (modelo.arroba || instagram?.nome || "seuperfil").replace(/^@/, "");
 
@@ -84,7 +108,7 @@ export function AbaArte({
         const r = await fetch("/api/buffer/previa", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ modelo, oferta_id: exemplo?.id }),
+          body: JSON.stringify({ modelo: { ...modelo, layout: layoutPrevia }, oferta_id: exemplo?.id }),
         });
         if (!r.ok) return;
         const url = URL.createObjectURL(await r.blob());
@@ -96,7 +120,7 @@ export function AbaArte({
       }
     }, 500);
     return () => clearTimeout(t);
-  }, [modelo, exemplo?.id]);
+  }, [modelo, layoutPrevia, exemplo?.id]);
 
   function escolherLogo(arquivo: File | undefined) {
     if (!arquivo) return;
@@ -115,34 +139,59 @@ export function AbaArte({
       <div className="caixa divide-y divide-linha">
         <div className="p-5">
           <h3 className={rotulo}>Modelo</h3>
-          <div role="radiogroup" aria-label="Modelo da arte" className="mt-3 grid grid-cols-3 gap-3">
-            {(
-              [
-                ["cartao", "Cartão", "Foto num cartão, preço e chamada embaixo"],
-                ["vitrine", "Vitrine", "Foto grande e faixa colorida com o preço"],
-                ["etiqueta", "Etiqueta", "Preço numa etiqueta de loja inclinada"],
-              ] as const
-            ).map(([id, nome, desc]) => (
-              <button
-                key={id}
-                type="button"
-                role="radio"
-                aria-checked={modelo.layout === id}
-                title={desc}
-                onClick={() => mudar("layout", id)}
-                className={`group flex flex-col items-center gap-2 rounded-[14px] p-2 text-left transition ${
-                  modelo.layout === id ? "bg-rebaixo ring-2 ring-tinta" : "hover:bg-rebaixo"
-                }`}
-              >
-                <span className="block aspect-[9/16] w-full max-w-[96px] overflow-hidden rounded-[10px] ring-1 ring-linha transition group-hover:-translate-y-0.5">
-                  <Miniatura layout={id} cor={modelo.cor} escuro={modelo.tema === "escuro"} />
+          <div role="radiogroup" aria-label="Modelo da arte">
+            <p className="mt-3 text-xs text-tinta-3">Do Estúdio, com a cor da categoria do produto</p>
+            <div className="mt-2 grid grid-cols-3 gap-3 sm:grid-cols-5">
+              <OpcaoModelo nome="Rodízio" desc="Cada story sai com um dos quatro modelos, em ordem" ativo={rodizio} onClick={() => mudar("layout", "rodizio")}>
+                <span className="relative grid h-full w-full grid-cols-2 grid-rows-2">
+                  {MODELOS_ESTUDIO.map((id, i) => (
+                    <img key={id} src={`/estudio/story-${i}.jpg`} alt="" className="h-full w-full object-cover" />
+                  ))}
+                  <span className="absolute left-1/2 top-1/2 grid h-9 w-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-superficie text-tinta shadow">
+                    <Shuffle className="h-4 w-4" />
+                  </span>
                 </span>
-                <span className="text-xs font-semibold text-tinta">{nome}</span>
-              </button>
-            ))}
+              </OpcaoModelo>
+              {MODELOS_ESTUDIO.map((id, i) => (
+                <OpcaoModelo key={id} nome={NOME_ESTUDIO[id]} desc={`Modelo ${NOME_ESTUDIO[id]} do Estúdio`} ativo={modelo.layout === id} onClick={() => mudar("layout", id)}>
+                  <img src={`/estudio/story-${i}.jpg`} alt="" className="h-full w-full object-cover" />
+                </OpcaoModelo>
+              ))}
+            </div>
+            <p className="mt-5 text-xs text-tinta-3">Simples, com a sua cor e o seu logo</p>
+            <div className="mt-2 grid grid-cols-3 gap-3 sm:grid-cols-5">
+              {(
+                [
+                  ["cartao", "Cartão", "Foto num cartão, preço e chamada embaixo"],
+                  ["vitrine", "Vitrine", "Foto grande e faixa colorida com o preço"],
+                  ["etiqueta", "Etiqueta", "Preço numa etiqueta de loja inclinada"],
+                ] as const
+              ).map(([id, nome, desc]) => (
+                <OpcaoModelo key={id} nome={nome} desc={desc} ativo={modelo.layout === id} onClick={() => mudar("layout", id)}>
+                  <Miniatura layout={id} cor={modelo.cor} escuro={modelo.tema === "escuro"} />
+                </OpcaoModelo>
+              ))}
+            </div>
           </div>
         </div>
 
+        {doEstudio ? (
+          <div className="grid gap-4 p-5 sm:grid-cols-[minmax(0,260px)_1fr]">
+            <label className="block">
+              <span className={rotulo}>Texto do botão</span>
+              <input value={modelo.botao} onChange={(e) => mudar("botao", e.target.value)} className="campo mt-1.5 w-full text-sm" maxLength={18} />
+            </label>
+            <p className="max-w-[72ch] self-end text-xs leading-relaxed text-tinta-3">
+              O botão é só desenho: o Instagram não deixa nenhuma API pôr link no story. O logo é o do Estúdio, e oferta sem foto sai no modelo Cartão. Para feed, convites e
+              posts com hora marcada, use o{" "}
+              <Link href="/estudio" className="font-semibold text-tinta underline underline-offset-2">
+                Estúdio
+              </Link>
+              .
+            </p>
+          </div>
+        ) : (
+          <>
         <div className="grid gap-5 p-5 sm:grid-cols-[auto_1fr]">
           <div>
             <h3 className={rotulo}>Tema</h3>
@@ -283,6 +332,8 @@ export function AbaArte({
             O Instagram não deixa nenhuma API pôr o adesivo de link no story. Por isso a arte chama para o seu grupo, e o link fica na bio.
           </p>
         </div>
+          </>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 p-5">
           <span className="text-xs text-tinta-3">{salvo ? "Os próximos stories saem assim." : "Mudanças ainda não salvas."}</span>
@@ -361,7 +412,7 @@ export function AbaArte({
                 <>
                   <span className="block truncate text-xs font-semibold text-tinta">{exemplo.titulo}</span>
                   <span className="num block text-[11px] text-tinta-3">
-                    {`${reais(exemplo.preco)} · oferta ${indice + 1} de ${estado.exemplos.length}`}
+                    {`${rodizio ? `${NOME_ESTUDIO[layoutPrevia as ModeloEstudio]} · ` : ""}${reais(exemplo.preco)} · oferta ${indice + 1} de ${estado.exemplos.length}`}
                   </span>
                 </>
               ) : (

@@ -4,7 +4,7 @@
  * viram post com texto, link e foto. Cada canal do Buffer e um destino da esteira: "buffer:<id>".
  */
 import { getDb, type Oferta } from "./db";
-import { gerarArteStory } from "./arte-story";
+import { gerarArteStory, modeloDaVez } from "./arte-story";
 import { textoParaRede } from "./texto-redes";
 
 const API = "https://api.buffer.com";
@@ -267,9 +267,10 @@ export async function publicarOfertaNoBuffer(
     const conta = await contaDoCanal(canalId);
 
     const input: Record<string, unknown> = { channelId: canalId, schedulingType: "automatic", mode: "shareNow" };
-    if (rede === "instagram") {
+    const daVez = rede === "instagram" ? modeloDaVez(canalId) : null;
+    if (daVez) {
       // Story: o texto nao aparece, vai so para o historico do Buffer
-      const arte = await gerarArteStory(oferta);
+      const arte = await gerarArteStory(oferta, daVez.modelo);
       input.text = oferta.titulo.slice(0, 200);
       input.assets = [{ image: { id: await subirImagem(conta, arte) } }];
       input.metadata = { instagram: { type: "story", shouldShareToFeed: false } };
@@ -283,6 +284,7 @@ export async function publicarOfertaNoBuffer(
     const post = d.createPost?.post;
     if (!post) return { ok: false, detalhe: d.createPost?.message || "O Buffer não aceitou o post." };
     if (post.status === "error") return { ok: false, detalhe: "O Buffer aceitou, mas a rede recusou o post." };
+    daVez?.publicado();
     return { ok: true, detalhe: `Publicado pelo Buffer (${REDES_BUFFER[rede]}).` };
   } catch (e) {
     return { ok: false, detalhe: e instanceof Error ? e.message : "Falha ao falar com o Buffer." };

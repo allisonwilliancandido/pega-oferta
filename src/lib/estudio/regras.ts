@@ -38,7 +38,8 @@ const NOME_LOJA: Record<string, string> = {
 export function tituloCurto(titulo: string, max = 30): string {
   const limpo = titulo
     .replace(/[([{].*?[)\]}]/g, " ")
-    .split(/\s[-–—|]\s|[,;:|]/)[0]
+    // Virgula de numero ("1,2L") faz parte do nome
+    .split(/\s[-–—|]\s|[;:|]|,(?!\d)/)[0]
     .replace(/\s+/g, " ")
     .trim();
   const palavras = (limpo || titulo.trim()).split(" ");
@@ -77,6 +78,27 @@ export function textosDaOferta(o: DadosOferta): Pick<EstadoArte, "title" | "line
     old: antigo ? reais(antigo) : "",
     price: o.preco > 0 ? reais(o.preco) : "",
   };
+}
+
+// ---------- Story automatico (Outras Redes) ----------
+
+/** Layouts de oferta do Estudio que o story automatico usa, na ordem de LAYOUTS e do rodizio. */
+export const MODELOS_ESTUDIO = ["impacto", "ficha", "noturno", "recorte"] as const;
+export type ModeloEstudio = (typeof MODELOS_ESTUDIO)[number];
+export const ehModeloEstudio = (v: unknown): v is ModeloEstudio => MODELOS_ESTUDIO.includes(v as ModeloEstudio);
+
+/** O modelo depois do ultimo que saiu. Sem historico, comeca do primeiro. */
+export function proximoDoRodizio(ultimo: unknown): ModeloEstudio {
+  return MODELOS_ESTUDIO[(MODELOS_ESTUDIO.indexOf(ultimo as ModeloEstudio) + 1) % MODELOS_ESTUDIO.length];
+}
+
+/**
+ * Textos do story automatico. Ninguem confere a arte antes de sair, entao o cupom vai na linha
+ * de destaque: e a unica que aparece grande nos quatro modelos, e o preco pode depender dele.
+ */
+export function textosDoStory(o: DadosOferta) {
+  const t = textosDaOferta({ ...o, titulo: o.titulo.replace(/\p{Extended_Pictographic}|\uFE0F/gu, "").trim() || o.titulo });
+  return o.cupom ? { ...t, line: `Cupom ${o.cupom}`.slice(0, 40), a: t.line } : { ...t, a: "" };
 }
 
 // ---------- Agenda ----------

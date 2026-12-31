@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { recortarFundoBranco, caixaVisivel } from "../src/lib/estudio/recorte.ts";
 import { descontoDe, estadoPadrao, montarSvg, precoFormatado } from "../src/lib/estudio/motor.ts";
 import {
-  caberNaRede, categoriaDosNichos, proximaOcorrencia, textosDaOferta, tituloCurto, validarEstado, validarProjeto,
+  MODELOS_ESTUDIO, caberNaRede, categoriaDosNichos, proximaOcorrencia, proximoDoRodizio, textosDaOferta, textosDoStory, tituloCurto, validarEstado, validarProjeto,
 } from "../src/lib/estudio/regras.ts";
 
 const H = 3_600_000;
@@ -100,4 +100,25 @@ test("projeto: aceita o do Estudio 4.0 e recusa foto de fora ou cor quebrada", (
   assert.equal(validarEstado({ ...bom, img: "https://exemplo.com/a.png" }), null);
   assert.equal(validarEstado({ ...bom, accent: '"/><script>' }), null);
   assert.equal(validarProjeto({ version: 4, category: 44, layout: 0, story: false, states: {} }), null);
+});
+
+test("titulo: virgula de numero nao corta o nome no meio", () => {
+  assert.equal(tituloCurto("Cafeteira Oster Inox 1,2L - 220V OCAF600"), "Cafeteira Oster Inox 1,2L");
+  assert.equal(tituloCurto("Raid Repelente Elétrico, 2 Refis"), "Raid Repelente Elétrico");
+});
+
+test("rodizio: passa pelos quatro modelos, volta ao primeiro e aguenta historico invalido", () => {
+  let m;
+  const saiu = Array.from({ length: 5 }, () => (m = proximoDoRodizio(m)));
+  assert.deepEqual(saiu, [...MODELOS_ESTUDIO, "impacto"]);
+  assert.equal(proximoDoRodizio("apagado"), "impacto");
+});
+
+test("story automatico: cupom vai na linha de destaque; sem cupom, vai a loja", () => {
+  const o = { titulo: "🔥 Whey 900g", loja: "mercadolivre", preco: 73, preco_antigo: 149, cupom: "LEVEAGORA35" };
+  const com = textosDoStory(o);
+  assert.equal(com.title, "Whey 900g");
+  assert.equal(com.line, "Cupom LEVEAGORA35");
+  assert.equal(com.a, "Oferta no Mercado Livre");
+  assert.equal(textosDoStory({ ...o, cupom: "" }).line, "Oferta no Mercado Livre");
 });

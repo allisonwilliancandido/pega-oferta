@@ -1,10 +1,11 @@
 "use client";
 
 import type { ReactNode } from "react";
+import type { ModeloEstudio } from "@/lib/estudio/regras";
 import { ChevronLeft, ChevronRight, Facebook, Linkedin } from "lucide-react";
 
 export type Posicao = "esquerda" | "centro" | "direita";
-export type Layout = "cartao" | "vitrine" | "etiqueta";
+export type Layout = "cartao" | "vitrine" | "etiqueta" | ModeloEstudio | "rodizio";
 
 export interface Modelo {
   layout: Layout;
@@ -16,6 +17,7 @@ export interface Modelo {
   arroba: string;
   chamada: string;
   subchamada: string;
+  botao: string;
 }
 
 export interface Canal {

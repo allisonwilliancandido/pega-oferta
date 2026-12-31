@@ -9,7 +9,7 @@ import { REDES_BUFFER, PREFIXO_BUFFER, canaisBuffer, contasBuffer, publicarArteN
 import { gerarId, getConfigOperacao, getDb, type Marca, type Oferta } from "../db";
 import { MSG_MODO_TESTE, WA_URL, motivoBloqueioLink, motivoTravaSilencioso } from "../disparador";
 import { lerFotoPorNome, salvarFotoRecebida, larguraDaImagem } from "../fotos-locais";
-import { getDbGrupos, listarGrupos } from "../grupos";
+import { getDbGrupos, listarGrupos, marcarEnviadaNaEsteira } from "../grupos";
 import { linkDoDestino } from "../rastreio";
 import { cabecalhosWhatsapp } from "../segredo-interno";
 import { semMarcacao } from "../texto-redes";
@@ -414,7 +414,10 @@ export async function rodadaEstudio(): Promise<{ enviados: number }> {
       db()
         .prepare("INSERT INTO envios (id, oferta_id, conexao_id, canal, destino, status, detalhe, mensagem, criado_em) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?)")
         .run(gerarId("env"), a.oferta_id, d.rede === "whatsapp" ? "whatsapp_baileys" : "buffer", d.id, status, `Estúdio · ${a.nome}: ${r.detalhe}`, r.texto, iso());
-      if (r.ok) enviados++;
+      if (r.ok) {
+        marcarEnviadaNaEsteira(d.id, a.oferta_id);
+        enviados++;
+      }
     }
   } finally {
     emAndamento = false;
