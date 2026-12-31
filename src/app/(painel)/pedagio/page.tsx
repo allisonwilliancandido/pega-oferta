@@ -69,16 +69,18 @@ export default function PedagioPage() {
           </div>
         </div>
 
-        <div className="w-full max-w-[600px]">
-          <div className="caixa p-6 text-center sm:p-9">
+        <div className="w-full max-w-[600px] largo:max-w-[1120px]">
+          <div className="caixa p-6 text-center sm:p-9 largo:grid largo:grid-cols-2 largo:items-center largo:gap-12 largo:text-left">
+            <div>
             <span className="etiqueta-secao mb-3">Pedágio</span>
-            <h2 className="mx-auto max-w-[18ch] font-display text-[32px] font-extrabold leading-[1.04] tracking-[-0.03em] text-tinta sm:text-[42px]">
+            <h2 className="mx-auto max-w-[18ch] largo:mx-0 font-display text-[32px] font-extrabold leading-[1.04] tracking-[-0.03em] text-tinta sm:text-[42px]">
               Aqui ninguém passa sem pagar o pedágio.
             </h2>
-            <p className="mx-auto mt-3 max-w-[46ch] text-[15px] text-tinta-2">
+            <p className="mx-auto mt-3 max-w-[46ch] largo:mx-0 text-[15px] text-tinta-2">
               O pega-oferta é aberto e grátis para sempre. O pedágio é outro: não custa nada e ajuda quem faz e quem está começando.
             </p>
-            <div className="mt-7 text-left">
+            </div>
+            <div className="mt-7 text-left largo:mt-0">
               <ListaPedagio itens={ITENS} />
             </div>
           </div>

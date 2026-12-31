@@ -448,7 +448,7 @@ export default function MarcasPage() {
       )}
 
       {/* Grade limpa das lojas de afiliado */}
-      <section className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <section className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 largo:grid-cols-6">
         {lojas.map((l) => {
           const ativa = Boolean(l.valor);
           return (

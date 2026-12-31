@@ -122,7 +122,7 @@ export default async function PainelLayout({
         logoUrl={config.logo_data_url}
       />
       <div className="conteudo-painel">
-        <main className="pagina-entra mx-auto w-full max-w-[1200px] px-4 pb-20 pt-5 sm:px-10 sm:pt-7">
+        <main className="pagina pagina-entra pb-20 pt-5 sm:pt-7">
           <BarraTopo ofertasPendentes={pendentes} />
           {children}
         </main>

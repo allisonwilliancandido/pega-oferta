@@ -62,7 +62,7 @@ export function AbaTextos({ estado }: { estado: Estado }) {
         </button>
       </div>
 
-      <div className="columns-1 gap-4 md:columns-2 xl:columns-3 [&>*]:mb-4">
+      <div className="grade-cards items-start [--card-min:320px]">
         {redes.map((rede) => {
           const texto = textoParaRede(rede, exemplo, exemplo.mensagem);
           const canal = estado.canais.find((c) => c.rede === rede && ligadas.has(rede)) || estado.canais.find((c) => c.rede === rede);
@@ -70,7 +70,7 @@ export function AbaTextos({ estado }: { estado: Estado }) {
           const tamanho = rede === "twitter" ? [...texto.replace(exemplo.url_afiliado, "")].length + (texto.includes(exemplo.url_afiliado) ? 23 : 0) : [...texto].length;
           const limite = LIMITES[rede];
           return (
-            <article key={rede} className="caixa break-inside-avoid p-4">
+            <article key={rede} className="caixa p-4">
               <header className="flex items-center gap-3">
                 <SeloRede rede={rede} avatar={canal?.avatar} tamanho={36} />
                 <span className="min-w-0 flex-1">

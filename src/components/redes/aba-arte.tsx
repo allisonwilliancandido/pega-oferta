@@ -110,7 +110,7 @@ export function AbaArte({
   const rotulo = "text-[13px] font-semibold text-tinta";
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] largo:grid-cols-[minmax(0,1fr)_480px]">
       {/* CONTROLES */}
       <div className="caixa divide-y divide-linha">
         <div className="p-5">
@@ -306,7 +306,7 @@ export function AbaArte({
 
       {/* CELULAR */}
       <div className="lg:sticky lg:top-6 lg:self-start">
-        <div className="mx-auto w-full max-w-[300px]">
+        <div className="mx-auto w-full max-w-[300px] largo:max-w-[340px]">
           <div className="relative aspect-[9/19.5] overflow-hidden rounded-[46px] bg-[#0f0f0f] p-[9px] shadow-[0_30px_60px_-24px_rgba(0,0,0,0.55)]">
             <div className="relative h-full w-full overflow-hidden rounded-[38px] bg-[#1c1917]">
               {previa ? (

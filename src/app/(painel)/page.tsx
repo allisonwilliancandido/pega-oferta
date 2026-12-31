@@ -272,7 +272,7 @@ export default async function InicioPage() {
     },
   ];
 
-  const ultimasOfertas = ofertas.slice(0, 8);
+  const ultimasOfertas = ofertas.slice(0, 12);
 
   return (
     <div className="space-y-9 pb-10">
@@ -296,6 +296,8 @@ export default async function InicioPage() {
         }
       />
 
+      {/* Tela larga: decisão da vez e números do dia lado a lado */}
+      <div className="grid gap-9 largo:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] largo:gap-6">
       {/* HERO "decisão da vez" com gradiente laranja + robô grande */}
       <HeroDecisoes
         decisoes={decisoes}
@@ -304,14 +306,14 @@ export default async function InicioPage() {
       />
 
       {/* Seu fluxo hoje: 4 cards clicáveis com quadradinho colorido */}
-      <section>
+      <section className="flex flex-col">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="display text-[19px] font-extrabold text-tinta">
             Seu fluxo hoje
           </h2>
         </div>
 
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="grid flex-1 grid-cols-2 gap-4 lg:grid-cols-4 largo:grid-cols-2">
           {fluxoHoje.map((item) => {
             const Icon = item.icon;
             return (
@@ -342,8 +344,9 @@ export default async function InicioPage() {
           })}
         </div>
       </section>
+      </div>
 
-      {/* Últimas ofertas: cards com FOTO grande, 4 por linha no desktop */}
+      {/* Últimas ofertas: cards com FOTO grande, 4 por linha no desktop e 6 na tela larga */}
       <section>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="display text-[19px] font-extrabold text-tinta">
@@ -366,8 +369,8 @@ export default async function InicioPage() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {ultimasOfertas.map((o) => {
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 largo:grid-cols-6">
+            {ultimasOfertas.map((o, i) => {
               const lojaNome =
                 NOMES_LOJAS[(o.loja as LojaDetectada) || "outra"] || o.loja || "Loja";
               const fallback = ESTILO_SEM_FOTO[o.loja] || ESTILO_SEM_FOTO.outra;
@@ -377,7 +380,7 @@ export default async function InicioPage() {
                 <Link
                   key={o.id}
                   href="/ofertas"
-                  className="caixa caixa-viva group flex flex-col overflow-hidden"
+                  className={`caixa caixa-viva group flex-col overflow-hidden ${i < 8 ? "flex" : "hidden largo:flex"}`}
                 >
                   {/* Foto grande do produto ou fundo na cor da loja + logo */}
                   <div className="relative aspect-[4/3] w-full overflow-hidden bg-rebaixo">

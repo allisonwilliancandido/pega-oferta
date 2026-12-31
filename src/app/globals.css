@@ -8,6 +8,10 @@
 :root {
   --menu: 264px;
 
+  /* Largura do painel: usa a tela toda ate este teto (ver docs/layout.md) */
+  --pagina-max: 2000px;
+  --pagina-margem: clamp(16px, 2.35vw, 44px);
+
   /* Superfícies quentes */
   --fundo: #f7f5f0;
   --superficie: #ffffff;
@@ -223,6 +227,11 @@
   color-scheme: dark;
 }
 
+/* Tela larga (1760px): so aqui paineis empilhados passam a ficar lado a lado. Uso: largo:grid-cols-... */
+@theme {
+  --breakpoint-largo: 110rem;
+}
+
 @theme inline {
   --color-fundo: var(--fundo);
   --color-superficie: var(--superficie);
@@ -366,6 +375,30 @@ h3,
     :root:not([data-tema="claro"]) .card-mineral {
       border-color: rgba(255, 250, 244, 0.07);
     }
+  }
+
+  /* Area de conteudo de todas as telas do painel. Nenhuma tela define largura propria. */
+  .pagina {
+    width: 100%;
+    max-width: var(--pagina-max);
+    margin-inline: auto;
+    padding-inline: var(--pagina-margem);
+  }
+
+  /* Lista de cards iguais: o numero de colunas sai do espaco disponivel, o card nunca estica demais.
+     Outro tamanho minimo: [--card-min:160px] no proprio elemento. */
+  .grade-cards {
+    display: grid;
+    gap: 20px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min, 300px)), 1fr));
+  }
+
+  /* Paineis largos (listas, agenda): dividem a linha e, se houver um so, ele ocupa tudo. */
+  .grade-paineis {
+    display: grid;
+    align-items: start;
+    gap: 20px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--painel-min, 560px)), 1fr));
   }
 
   .caixa-viva {

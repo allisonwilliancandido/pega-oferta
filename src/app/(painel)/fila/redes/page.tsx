@@ -249,7 +249,7 @@ export default function RegrasDasRedesPage() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px] largo:grid-cols-[minmax(0,1fr)_480px]">
         {/* REGRAS */}
         <div className="caixa divide-y divide-linha">
           <Secao titulo="Nível de seleção" texto="Cada oferta ganha uma nota de 0 a 100: desconto (até 50), preço antigo confirmado, cupom, foto, loja e título.">

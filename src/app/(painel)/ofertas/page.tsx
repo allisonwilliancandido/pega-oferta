@@ -489,7 +489,7 @@ export default function OfertasPage() {
             <span className="num text-tinta">{ofertasVisiveis.length}</span>{" "}
             {ofertasVisiveis.length === 1 ? "oferta" : "ofertas"} neste filtro
           </p>
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grade-cards">
             {fatiadas.map((o) => (
             <article key={o.id} className="caixa caixa-viva flex flex-col overflow-hidden">
               <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-linha bg-rebaixo">
@@ -563,21 +563,21 @@ export default function OfertasPage() {
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-center gap-2 border-t border-linha pt-3.5">
+                <div className="mt-4 flex items-center gap-1.5 border-t border-linha pt-3.5">
                   <button
                     type="button"
                     onClick={() => disparar(o.id)}
                     disabled={disparandoId === o.id}
-                    className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[9px] bg-acao px-3 text-xs font-semibold text-acao-texto transition hover:bg-acao-forte disabled:opacity-60"
+                    className="inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[9px] bg-acao px-2 text-xs font-semibold text-acao-texto transition hover:bg-acao-forte disabled:opacity-60"
                   >
-                    <Send className="h-3.5 w-3.5" />
-                    <span>{disparandoId === o.id ? "Enviando..." : "Disparar"}</span>
+                    <Send className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{disparandoId === o.id ? "Enviando..." : "Disparar"}</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setOfertaCard(o)}
-                    className="inline-flex h-9 items-center gap-1 rounded-[9px] border border-linha-forte px-2.5 text-xs font-semibold text-tinta hover:border-fogo"
+                    className="inline-flex h-9 shrink-0 items-center gap-1 rounded-[9px] border border-linha-forte px-2 text-xs font-semibold text-tinta hover:border-fogo"
                     title="Gerar Card 9:16"
                   >
                     <ImageIcon className="h-3.5 w-3.5 text-fogo" />

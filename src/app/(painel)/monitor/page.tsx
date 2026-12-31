@@ -262,7 +262,7 @@ export default function MonitorPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grade-cards">
         {monitores.map((m) => {
           const atingiu = m.status === "alvo_atingido";
           const diferenca = m.preco_atual > 0 && m.preco_alvo > 0 ? m.preco_atual - m.preco_alvo : 0;

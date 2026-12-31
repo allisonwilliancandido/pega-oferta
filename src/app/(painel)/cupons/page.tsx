@@ -389,7 +389,7 @@ export default function CuponsPage() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grade-cards">
           {cupons.map((c) => {
             const est = ESTILOS_LOJA[c.loja] || ESTILOS_LOJA.outra;
             const valLimpa = limparValidadePublica(c.validade);

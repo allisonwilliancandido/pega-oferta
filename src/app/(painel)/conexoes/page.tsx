@@ -302,6 +302,8 @@ export default function ConexoesPage() {
         </div>
       )}
 
+      <div className="grid items-start gap-6 largo:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+      <div className="min-w-0 space-y-6">
       {/* MULTI-WHATSAPP BAILEYS (QR CODE) */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -323,7 +325,7 @@ export default function ConexoesPage() {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="grade-paineis [--painel-min:380px]">
           {instanciasWa.map((inst, idx) => {
             const conectado = inst.estado === "conectado";
             const ocupado = acaoWaId === inst.id;
@@ -439,6 +441,68 @@ export default function ConexoesPage() {
         </div>
       </section>
 
+      {/* OUTROS CANAIS CONECTADOS */}
+      <section className="caixa divide-y divide-linha overflow-hidden">
+        <div className="px-6 py-4">
+          <h2 className="display text-base font-extrabold text-tinta">
+            Outros canais conectados ({conexoes.length})
+          </h2>
+        </div>
+
+        {conexoes.map((c) => (
+          <div
+            key={c.id}
+            className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="selo selo-info">
+                  <Plug className="h-3 w-3" />
+                  {LABELS_TIPO[c.tipo]}
+                </span>
+                <span
+                  className={`selo ${
+                    c.ultimo_status === "conectada"
+                      ? "selo-ok"
+                      : c.ultimo_status === "erro"
+                      ? "selo-erro"
+                      : "selo-alerta"
+                  }`}
+                >
+                  {c.ultimo_status}
+                </span>
+              </div>
+              <p className="mt-1.5 font-semibold text-tinta">{c.nome}</p>
+              <p className="truncate font-mono text-xs text-tinta-3">
+                Destino: {c.destino || "—"} {c.endpoint ? `· ${c.endpoint}` : ""}
+              </p>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => testar(c.id)}
+                disabled={testandoId === c.id}
+                className="inline-flex h-9 items-center gap-1.5 rounded-[9px] border border-linha-forte px-3 text-xs font-semibold text-tinta hover:border-fogo"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5 text-fogo" />
+                <span>{testandoId === c.id ? "Testando..." : "Testar"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => remover(c.id)}
+                aria-label="Remover conexão"
+                className="grid h-9 w-9 place-items-center rounded-[9px] border border-linha-forte text-tinta-3 hover:border-erro hover:text-erro"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        ))}
+      </section>
+      </div>
+
+      <div className="min-w-0 space-y-6">
       {/* OUTRAS REDES: pagina propria */}
       <Link
         href="/redes"
@@ -567,66 +631,8 @@ export default function ConexoesPage() {
           </div>
         </details>
       </section>
-
-      {/* OUTROS CANAIS CONECTADOS */}
-      <section className="caixa divide-y divide-linha overflow-hidden">
-        <div className="px-6 py-4">
-          <h2 className="display text-base font-extrabold text-tinta">
-            Outros canais conectados ({conexoes.length})
-          </h2>
-        </div>
-
-        {conexoes.map((c) => (
-          <div
-            key={c.id}
-            className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between"
-          >
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="selo selo-info">
-                  <Plug className="h-3 w-3" />
-                  {LABELS_TIPO[c.tipo]}
-                </span>
-                <span
-                  className={`selo ${
-                    c.ultimo_status === "conectada"
-                      ? "selo-ok"
-                      : c.ultimo_status === "erro"
-                      ? "selo-erro"
-                      : "selo-alerta"
-                  }`}
-                >
-                  {c.ultimo_status}
-                </span>
-              </div>
-              <p className="mt-1.5 font-semibold text-tinta">{c.nome}</p>
-              <p className="truncate font-mono text-xs text-tinta-3">
-                Destino: {c.destino || "—"} {c.endpoint ? `· ${c.endpoint}` : ""}
-              </p>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={() => testar(c.id)}
-                disabled={testandoId === c.id}
-                className="inline-flex h-9 items-center gap-1.5 rounded-[9px] border border-linha-forte px-3 text-xs font-semibold text-tinta hover:border-fogo"
-              >
-                <CheckCircle2 className="h-3.5 w-3.5 text-fogo" />
-                <span>{testandoId === c.id ? "Testando..." : "Testar"}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => remover(c.id)}
-                aria-label="Remover conexão"
-                className="grid h-9 w-9 place-items-center rounded-[9px] border border-linha-forte text-tinta-3 hover:border-erro hover:text-erro"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        ))}
-      </section>
+      </div>
+      </div>
 
       {/* GAVETA: CONECTAR NOVO WHATSAPP BAILEYS */}
       <Gaveta

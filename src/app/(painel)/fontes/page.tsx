@@ -480,9 +480,10 @@ export default function FontesPage() {
         </div>
       )}
 
+      <div className="space-y-6 largo:flex largo:items-stretch largo:gap-6 largo:space-y-0">
       {/* FONTES DE SITES DE TERCEIROS: liga so com a confirmacao de responsabilidade (TERMOS.md, item 3) */}
       {terceirosLiberadas !== null && (
-        <section className="caixa p-6">
+        <section className="caixa p-6 largo:flex-1">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex min-w-0 max-w-[620px] items-start gap-3">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-rebaixo text-tinta">
@@ -528,7 +529,7 @@ export default function FontesPage() {
       )}
 
       {/* GUIA VISUAL: COMO AS GRANDES OPERAÇÕES FAZEM (RATARIA vs OFICIAL) */}
-      <section className="caixa p-6">
+      <section className="caixa p-6 largo:flex-[1.9]">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-widest text-fogo">
@@ -607,6 +608,7 @@ export default function FontesPage() {
           </button>
         </div>
       </section>
+      </div>
 
       {/* PAINEL DE ESPELHAMENTO WHATSAPP (COMPACTO — GRUPOS RECOLHIDOS EM GAVETA) */}
       <section className="caixa p-5">
@@ -784,7 +786,7 @@ export default function FontesPage() {
           </div>
         )}
         {abaBiblioteca === "gratuitas" && (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grade-cards">
             {FONTES_GRATUITAS_BR.filter((f) => nichoCatalogo === "todos" || f.nicho === nichoCatalogo).map((item) => {
               const fonteAtiva = fontes.find((f) => f.url.toLowerCase() === item.url.toLowerCase());
               const ativa = Boolean(fonteAtiva);
@@ -829,7 +831,7 @@ export default function FontesPage() {
 
         {/* ABA 2: APIS OFICIAIS DE AFILIADOS COM DOCUMENTAÇÃO */}
         {abaBiblioteca === "apis" && (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grade-cards">
             {APIS_OFICIAIS.map((api) => (
               <article key={api.id} className="caixa flex flex-col justify-between p-5">
                 <div>
@@ -887,7 +889,7 @@ export default function FontesPage() {
 
         {/* ABA 3: EXTENSÃO CHROME, MONITOR E RSS CUSTOM */}
         {abaBiblioteca === "ferramentas" && (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grade-cards">
             {/* Extensao Chrome */}
             <article className="caixa flex flex-col justify-between p-5">
               <div>
@@ -949,7 +951,7 @@ export default function FontesPage() {
 
             {/* Fontes adicionadas por voce, com o ultimo erro de cada uma */}
             {fontes.filter((f) => f.tipo === "rss" && !URLS_CATALOGO.has(f.url.toLowerCase())).length > 0 && (
-              <article className="caixa p-5 md:col-span-2 lg:col-span-3">
+              <article className="caixa p-5 col-span-full">
                 <p className="font-display text-sm font-extrabold text-tinta">Suas fontes adicionadas</p>
                 <ul className="mt-3 divide-y divide-linha">
                   {fontes

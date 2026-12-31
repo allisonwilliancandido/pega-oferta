@@ -375,7 +375,7 @@ export function Estudio({ ofertaInicial }: { ofertaInicial?: string }) {
       />
 
       {aba === "criar" && (
-        <div className="grid items-start gap-5 lg:grid-cols-[212px_minmax(0,1fr)_288px]">
+        <div className="grid items-start gap-5 lg:grid-cols-[212px_minmax(0,1fr)_288px] largo:grid-cols-[240px_minmax(0,1fr)_400px]">
           {/* Categoria e layouts */}
           <aside className="caixa order-2 p-4 lg:order-1">
             <div className="mb-3 flex items-baseline justify-between">
@@ -587,7 +587,7 @@ export function Estudio({ ofertaInicial }: { ofertaInicial?: string }) {
             <p className="mt-1 text-sm text-tinta-3">Clique em Salvar na aba Criar para guardar uma arte e continuar depois.</p>
           </div>
         ) : (
-          <ul className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-5">
+          <ul className="grade-cards [--card-min:160px]">
             {(artes ?? []).map((a) => (
               <li key={a.id} className="caixa overflow-hidden">
                 <button type="button" onClick={() => abrirArte(a.id)} disabled={Boolean(ocupado)} className="block w-full text-left">

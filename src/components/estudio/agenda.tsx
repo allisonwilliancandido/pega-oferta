@@ -58,7 +58,7 @@ export function Agenda({
 
   const botao = "inline-flex h-9 items-center gap-1.5 rounded-[9px] border border-linha-forte px-3 text-xs font-semibold text-tinta transition hover:border-fogo disabled:opacity-50";
   return (
-    <ul className="space-y-4">
+    <ul className="grade-paineis">
       {itens.map((a) => {
         const capa = a.feed || a.story;
         const esperando = a.envios.some((e) => e.status === "pendente" || e.status === "enviando");

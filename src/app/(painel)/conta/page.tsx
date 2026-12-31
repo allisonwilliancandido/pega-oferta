@@ -269,12 +269,13 @@ export default function ContaPage() {
         </div>
       )}
 
+      <div className="grid gap-6 largo:grid-cols-3 largo:items-start">
       {carregando ? (
-        <div className="rounded-[18px] bg-superficie p-6 text-sm text-tinta-3 shadow-[var(--sombra-card)]">
+        <div className="largo:col-span-2 rounded-[18px] bg-superficie p-6 text-sm text-tinta-3 shadow-[var(--sombra-card)]">
           Carregando dados da conta...
         </div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-6 lg:grid-cols-2 largo:col-span-2">
           {/* Dados da conta / operação */}
           <form
             onSubmit={salvarPerfil}
@@ -442,7 +443,7 @@ export default function ContaPage() {
           </div>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-2 largo:grid-cols-1">
           <div className="flex flex-col justify-between gap-3 rounded-[14px] border border-linha bg-fundo p-4">
             <div>
               <p className="text-sm font-bold text-tinta">Limpar ofertas e fila</p>
@@ -519,6 +520,7 @@ export default function ContaPage() {
           </div>
         </div>
       </section>
+      </div>
     </div>
   );
 }

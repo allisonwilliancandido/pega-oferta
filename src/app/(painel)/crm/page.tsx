@@ -220,8 +220,8 @@ export default function CrmPage() {
       )}
 
       {cfgVip && (
-        <div className="caixa space-y-3 p-4">
-          <div className="text-sm font-semibold text-tinta">Automático no privado</div>
+        <div className="caixa space-y-3 p-4 largo:grid largo:grid-cols-3 largo:gap-x-8 largo:gap-y-3 largo:space-y-0">
+          <div className="text-sm font-semibold text-tinta largo:col-span-full">Automático no privado</div>
           {(
             [
               {
@@ -249,7 +249,7 @@ export default function CrmPage() {
               </span>
             </label>
           ))}
-          <div className="border-t border-linha pt-3">
+          <div className="border-t border-linha pt-3 largo:border-t-0 largo:pt-0">
             <label className="block text-sm font-medium text-tinta" htmlFor="vip-intervalo">
               Intervalo entre mensagens do VIP
             </label>
@@ -276,7 +276,7 @@ export default function CrmPage() {
             </span>
             {erroCfgVip && <span className="mt-1 block text-xs font-medium text-erro">{erroCfgVip}</span>}
           </div>
-          <p className="text-[11px] text-tinta-3">
+          <p className="text-[11px] text-tinta-3 largo:col-span-full">
             O limite por dia e o horário de envio continuam valendo para o VIP. No modo teste fica parado.
           </p>
         </div>
@@ -316,7 +316,7 @@ export default function CrmPage() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grade-cards">
           {visiveis.map((c) => {
             const match = c.ofertas_match?.[0];
             const cor = corAvatar(c.nome);

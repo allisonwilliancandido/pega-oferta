@@ -298,7 +298,7 @@ export default function CascataPage() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grade-cards p-4">
             {listaExibida.map((g) => (
               <div
                 key={g.jid}
@@ -366,7 +366,8 @@ export default function CascataPage() {
             </button>
           </div>
         ) : (
-          Object.entries(porCampanha).map(([campSlug, itens]) => (
+          <div className="grade-paineis">
+            {Object.entries(porCampanha).map(([campSlug, itens]) => (
             <div key={campSlug} className="caixa overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-linha bg-fundo/50 px-5 py-3.5">
                 <div>
@@ -430,7 +431,8 @@ export default function CascataPage() {
                 })}
               </div>
             </div>
-          ))
+          ))}
+          </div>
         )}
       </section>
 
