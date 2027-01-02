@@ -12,7 +12,7 @@ interface Mensagem {
 }
 interface EstadoDirect {
   chave: string; conta_id: string; conta_nome: string; ligado: boolean; ativo: boolean; comentarios: boolean; whatsapp: string;
-  grupo_geral: string; grupo_geral_padrao: string; grupos: Array<{ jid: string; nome: string; link: string }>; erro: string; conferido_em: string; teste_em: string;
+  grupo_geral: string; grupo_geral_padrao: string; grupos: Array<{ jid: string; nome: string; digitado: string; pronto: boolean }>; numero_lido: string; convites_em: string; botao_avisar: boolean; botao_grupo: boolean; erro: string; conferido_em: string; teste_em: string;
   endereco: string; modo_teste: boolean; ultimo_codigo: string;
   numeros: { recebidas: number; respondidas: number; erros: number; pessoas: number; visitas: number };
   historico: Array<{ id: string; tipo: string; usuario: string; texto: string; no_story: boolean; status: string; resumo: string; codigo: string; criado_em: string }>;
@@ -288,48 +288,78 @@ function Conexao({ e, contas, acao, ocupado }: Parte & { contas: Conta[] | null 
   );
 }
 
+/** 5543999998888 -> +55 43 99999-8888 */
+const numeroBonito = (n: string) => n.replace(/^55(\d{2})(\d{4,5})(\d{4})$/, "+55 $1 $2-$3");
+
 function Ajustes({ e, acao, ocupado }: Parte) {
   const [whatsapp, setWhatsapp] = useState(e.whatsapp);
   const [geral, setGeral] = useState(e.grupo_geral);
   const [comentarios, setComentarios] = useState(e.comentarios);
-  const [links, setLinks] = useState<Record<string, string>>(() => Object.fromEntries(e.grupos.map((g) => [g.jid, g.link])));
+  const [avisar, setAvisar] = useState(e.botao_avisar);
+  const [grupo, setGrupo] = useState(e.botao_grupo);
+  const [links, setLinks] = useState<Record<string, string>>(() => Object.fromEntries(e.grupos.map((g) => [g.jid, g.digitado])));
+  const numero = e.whatsapp || e.numero_lido;
+  const faltam = e.grupos.filter((g) => !g.pronto);
+  const digitou = Boolean(e.whatsapp || e.grupo_geral || e.grupos.some((g) => g.digitado));
   return (
     <form
       className="caixa p-5 sm:p-6"
       onSubmit={(ev) => {
         ev.preventDefault();
-        acao("salvar_ajustes", { whatsapp, grupo_geral: geral, comentarios, convites: links }, "Ajustes salvos.");
+        acao("salvar_ajustes", { whatsapp, grupo_geral: geral, comentarios, botao_avisar: avisar, botao_grupo: grupo, convites: links }, "Ajustes salvos.");
       }}
     >
-      <h2 className="text-lg font-bold text-tinta">Botões da resposta</h2>
-      <p className="mt-1 max-w-[72ch] text-sm text-tinta-2">Junto com “Ver oferta” vão até 2 botões. Campo vazio tira o botão da mensagem.</p>
-      <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <label className="block text-sm font-semibold text-tinta">
-          Seu WhatsApp, com DDD
-          <input value={whatsapp} onChange={(ev) => setWhatsapp(ev.target.value)} inputMode="tel" placeholder="11 99999-8888" className="campo mt-1.5 w-full text-sm" />
-          <span className="mt-1.5 block text-xs font-normal text-tinta-3">Botão “Avisar se baixar”. Use o número ligado ao pega: a pessoa manda o pedido pronto e ele entra em Pedidos VIP.</span>
-        </label>
-        <label className="block text-sm font-semibold text-tinta">
-          Convite do grupo geral
-          <input value={geral} onChange={(ev) => setGeral(ev.target.value)} placeholder={e.grupo_geral_padrao || "https://chat.whatsapp.com/..."} className="campo mt-1.5 w-full text-sm" />
-          <span className="mt-1.5 block text-xs font-normal text-tinta-3">{e.grupo_geral_padrao ? "Vazio, usa o convite que você já cadastrou no painel." : "Vai quando o nicho do produto não tem grupo próprio."}</span>
-        </label>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-lg font-bold text-tinta">Botões da resposta</h2>
+          <p className="mt-1 max-w-[72ch] text-sm text-tinta-2">Junto com “Ver oferta” vão até 2 botões. O número e os convites vêm do WhatsApp ligado ao pega.</p>
+        </div>
+        <button type="button" className={botao} disabled={!!ocupado} onClick={() => acao("ler_whatsapp", {}, "Número e convites atualizados.")}>
+          <RefreshCw className={`h-3.5 w-3.5 ${ocupado === "ler_whatsapp" ? "animate-spin" : ""}`} /> {ocupado === "ler_whatsapp" ? "Lendo..." : "Ler do WhatsApp agora"}
+        </button>
       </div>
-      {e.grupos.length > 0 && (
-        <fieldset className="mt-6">
-          <legend className="text-sm font-semibold text-tinta">Convite de cada grupo</legend>
-          <p className="mt-0.5 max-w-[72ch] text-xs text-tinta-3">Quem pede um tênis recebe o convite do grupo de moda. No WhatsApp: dados do grupo, Convidar via link, Copiar link.</p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {e.grupos.map((g) => (
-              <label key={g.jid} className="block min-w-0 text-xs font-semibold text-tinta-2">
-                <span className="block truncate">{g.nome}</span>
-                <input value={links[g.jid] || ""} onChange={(ev) => setLinks({ ...links, [g.jid]: ev.target.value })} placeholder="https://chat.whatsapp.com/..." className="campo mt-1 w-full text-xs" />
-              </label>
-            ))}
+      <div className="mt-5 grid gap-x-8 gap-y-5 sm:grid-cols-2">
+        <div className="flex items-start gap-3">
+          <Interruptor ligado={avisar} onChange={setAvisar} rotulo="Botão Avisar se baixar" />
+          <div className="min-w-0 text-sm">
+            <p className="font-semibold text-tinta">Avisar se baixar</p>
+            <p className="mt-0.5 text-tinta-2">{numero ? `Abre a conversa com ${numeroBonito(numero)}.` : "Sem número: conecte o WhatsApp no pega."}</p>
+            <p className="mt-0.5 text-xs text-tinta-3">A pessoa manda o pedido pronto e ele entra em Pedidos VIP.</p>
           </div>
-        </fieldset>
+        </div>
+        <div className="flex items-start gap-3">
+          <Interruptor ligado={grupo} onChange={setGrupo} rotulo="Botão do grupo" />
+          <div className="min-w-0 text-sm">
+            <p className="font-semibold text-tinta">Entrar no grupo</p>
+            <p className="mt-0.5 text-tinta-2">{e.grupos.length ? `${e.grupos.length - faltam.length} de ${e.grupos.length} grupos com convite.` : "Nenhum grupo na Esteira ainda."}</p>
+            <p className="mt-0.5 text-xs text-tinta-3">Quem pede um tênis recebe o convite do grupo de moda. Sem grupo do nicho, vai o geral.</p>
+          </div>
+        </div>
+      </div>
+      {faltam.length > 0 && e.convites_em && (
+        <p className="mt-4 text-sm text-alerta">Sem convite: {faltam.map((g) => g.nome).join(", ")}. O número precisa ser administrador do grupo, ou cole o link abaixo.</p>
       )}
-      <div className="mt-6 flex items-center gap-3">
+      <details className="mt-5 border-t border-linha pt-4" open={digitou || undefined}>
+        <summary className="cursor-pointer text-sm font-semibold text-tinta">Usar outro número ou convite</summary>
+        <p className="mt-1 max-w-[72ch] text-xs text-tinta-3">Só preencha o que quiser trocar. Campo vazio usa o que veio do WhatsApp.</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <label className="block min-w-0 text-xs font-semibold text-tinta-2">
+            WhatsApp, com DDD
+            <input value={whatsapp} onChange={(ev) => setWhatsapp(ev.target.value)} inputMode="tel" placeholder={numeroBonito(e.numero_lido) || "11 99999-8888"} className="campo mt-1 w-full text-xs" />
+          </label>
+          <label className="block min-w-0 text-xs font-semibold text-tinta-2">
+            Convite do grupo geral
+            <input value={geral} onChange={(ev) => setGeral(ev.target.value)} placeholder={e.grupo_geral_padrao || "https://chat.whatsapp.com/..."} className="campo mt-1 w-full text-xs" />
+          </label>
+          {e.grupos.map((g) => (
+            <label key={g.jid} className="block min-w-0 text-xs font-semibold text-tinta-2">
+              <span className="block truncate">{g.nome}</span>
+              <input value={links[g.jid] || ""} onChange={(ev) => setLinks({ ...links, [g.jid]: ev.target.value })} placeholder={g.pronto && !g.digitado ? "Lido do WhatsApp" : "https://chat.whatsapp.com/..."} className="campo mt-1 w-full text-xs" />
+            </label>
+          ))}
+        </div>
+      </details>
+      <div className="mt-5 flex items-center gap-3 border-t border-linha pt-5">
         <Interruptor ligado={comentarios} onChange={setComentarios} rotulo="Responder comentários" />
         <span className="text-sm text-tinta-2">Mandar o link no direct para quem comentar QUERO em um post do feed</span>
       </div>

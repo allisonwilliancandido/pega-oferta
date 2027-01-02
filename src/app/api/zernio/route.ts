@@ -5,6 +5,7 @@ import { postDoCodigo } from "@/lib/direct/codigos";
 import { dbDirect, rodadaDirect, type EventoDirect } from "@/lib/direct/fila";
 import { conviteValido, normalizarCodigo, whatsappValido, type Mensagem } from "@/lib/direct/regras";
 import { convites, montarResposta } from "@/lib/direct/respostas";
+import { atualizarDoWhatsapp, lerDadosWhatsapp } from "@/lib/direct/whatsapp";
 import {
   conferirZernio, contasInstagram, desligarConta, directAtivo, enderecoPublico, gravarZernio, lerZernio, ligarConta, linkParaConectar, testarWebhook,
   type ContaZernio,
@@ -34,6 +35,7 @@ function historico() {
 function retrato(contas?: ContaZernio[]) {
   const c = lerZernio();
   const { grupos, geral } = convites(c);
+  const lidos = lerDadosWhatsapp();
   const ultimo = dbDirect().prepare("SELECT codigo FROM story_codigos WHERE publicado_em != '' AND tipo = 'story' ORDER BY publicado_em DESC LIMIT 1").get() as { codigo: string } | undefined;
   return {
     chave: mascararChave(c.chave),
@@ -45,7 +47,11 @@ function retrato(contas?: ContaZernio[]) {
     whatsapp: c.whatsapp,
     grupo_geral: c.grupo_geral,
     grupo_geral_padrao: c.grupo_geral ? "" : geral,
-    grupos: grupos.map((g) => ({ jid: g.jid, nome: g.nome_grupo, link: g.link })),
+    grupos: grupos.map((g) => ({ jid: g.jid, nome: g.nome_grupo, digitado: g.digitado, pronto: Boolean(g.link) })),
+    numero_lido: lidos.numero,
+    convites_em: lidos.convites_em,
+    botao_avisar: c.botao_avisar,
+    botao_grupo: c.botao_grupo,
     erro: c.erro,
     conferido_em: c.conferido_em,
     teste_em: c.teste_em,
@@ -65,6 +71,7 @@ export async function GET() {
 type Corpo = {
   acao?: string; chave?: string; conta_id?: string; ligado?: boolean; comentarios?: boolean; whatsapp?: string; grupo_geral?: string;
   convites?: Record<string, unknown>; texto?: string; no_story?: boolean;
+  botao_avisar?: boolean; botao_grupo?: boolean;
 };
 
 const erro = (mensagem: string, status = 400) => NextResponse.json({ erro: mensagem }, { status });
@@ -119,9 +126,16 @@ export async function POST(req: Request) {
           if (!link) return erro(`O convite de "${g.nome_grupo}" deve começar com https://chat.whatsapp.com/.`);
           links[g.jid] = link;
         }
-        gravarZernio({ whatsapp, grupo_geral: geral, convites: links, comentarios: b.comentarios !== false });
+        gravarZernio({ whatsapp, grupo_geral: geral, convites: links, comentarios: b.comentarios !== false, botao_avisar: b.botao_avisar !== false, botao_grupo: b.botao_grupo !== false });
         return NextResponse.json(retrato());
       }
+      case "ler_whatsapp":
+        try {
+          await atualizarDoWhatsapp();
+        } catch (e) {
+          return erro(e instanceof Error && e.message.startsWith("O WhatsApp") ? e.message : "O serviço do WhatsApp não respondeu. Tente de novo em um minuto.", 503);
+        }
+        return NextResponse.json(retrato());
       case "simular": {
         // Mostra o que seria respondido, sem enviar nada. Funciona antes de criar a conta
         const texto = String(b.texto || "").slice(0, 500);

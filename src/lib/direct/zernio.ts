@@ -18,10 +18,13 @@ export interface ConfigZernio {
   ligado: boolean;
   /** Responder tambem quem comenta QUERO no feed. */
   comentarios: boolean;
+  /** Numero e convites digitados na tela. Vazio = o que foi lido do WhatsApp (ver ./whatsapp). */
   whatsapp: string;
   grupo_geral: string;
   /** Convite de cada grupo da Esteira, pelo JID. */
   convites: Record<string, string>;
+  botao_avisar: boolean;
+  botao_grupo: boolean;
   /** Problema que impede de responder (chave recusada, conta desconectada). Desliga a chamada na arte. */
   erro: string;
   conferido_em: string;
@@ -30,7 +33,7 @@ export interface ConfigZernio {
 
 const PADRAO: ConfigZernio = {
   chave: "", conta_id: "", conta_nome: "", webhook_id: "", webhook_url: "", segredo: "", ligado: false, comentarios: true,
-  whatsapp: "", grupo_geral: "", convites: {}, erro: "", conferido_em: "", teste_em: "",
+  whatsapp: "", grupo_geral: "", convites: {}, botao_avisar: true, botao_grupo: true, erro: "", conferido_em: "", teste_em: "",
 };
 
 export function lerZernio(): ConfigZernio {

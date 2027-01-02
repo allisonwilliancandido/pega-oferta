@@ -12,6 +12,7 @@ import {
   botaoUrl, conviteValido, cortar, grupoDaOferta, lerPedido, linhaDePreco, linkDoAviso, reais,
   type Botao, type Cartao, type Mensagem, type Pedido,
 } from "./regras";
+import { lerDadosWhatsapp } from "./whatsapp";
 import { enderecoPublico, lerZernio } from "./zernio";
 
 const DIA = 86_400_000;
@@ -69,7 +70,14 @@ function linkDaOferta(oferta: Oferta, codigo = ""): string {
 
 const titulo = (o: Oferta) => limparTituloOferta(o.titulo) || o.titulo;
 
+/** Numero que recebe o "Avisar se baixar": o digitado na tela ou o ligado ao pega. Vazio = sem botao. */
+function numeroDoAviso(c = lerZernio()): string {
+  return c.botao_avisar ? c.whatsapp || lerDadosWhatsapp().numero : "";
+}
+
+/** Convites em uso: o digitado na tela vale mais que o lido do WhatsApp. */
 export function convites(c = lerZernio()) {
+  const lidos = lerDadosWhatsapp();
   const grupos = listarGrupos()
     .filter((g) => g.jid.endsWith("@g.us"))
     .map((g) => ({
@@ -77,18 +85,21 @@ export function convites(c = lerZernio()) {
       nome_grupo: g.nome || g.jid,
       nichos: g.nichos,
       nome: (NICHOS_POR_ID.get(g.nichos[0])?.nome || "").split(/ (?:&|e) /)[0],
-      link: conviteValido(c.convites[g.jid]),
+      digitado: conviteValido(c.convites[g.jid]),
+      link: conviteValido(c.convites[g.jid]) || conviteValido(lidos.convites[g.jid]),
     }));
   const cascata = getDbV3().prepare("SELECT link_convite FROM grupos_cascata WHERE ativo = 1 ORDER BY ordem LIMIT 1").get() as { link_convite: string } | undefined;
-  return { grupos, geral: conviteValido(c.grupo_geral) || conviteValido(cascata?.link_convite) };
+  // Grupo sem nicho recebe de tudo: e o geral quando ninguem cadastrou outro
+  const semNicho = grupos.find((g) => !g.nichos.length && g.link)?.link || "";
+  return { grupos, geral: conviteValido(c.grupo_geral) || conviteValido(cascata?.link_convite) || semNicho };
 }
 
 function cartao(oferta: Oferta, codigo: string, completo: boolean): Cartao {
   const c = lerZernio();
   const buttons: Botao[] = [botaoUrl("Ver oferta", linkDaOferta(oferta, codigo))];
-  const aviso = completo && oferta.preco > 1 ? linkDoAviso(c.whatsapp, tituloCurto(titulo(oferta)), oferta.preco - 0.01) : "";
+  const aviso = completo && oferta.preco > 1 ? linkDoAviso(numeroDoAviso(c), tituloCurto(titulo(oferta)), oferta.preco - 0.01) : "";
   if (aviso) buttons.push(botaoUrl("Avisar se baixar", aviso));
-  if (completo) {
+  if (completo && c.botao_grupo) {
     const { grupos, geral } = convites(c);
     const g = grupoDaOferta(oferta.nichos, grupos, geral);
     if (g) buttons.push(botaoUrl(g.titulo, g.link));
@@ -146,7 +157,7 @@ export function montarResposta(e: Entrada): Resposta {
     }
     if (!pedido.certeza) return { ...r, pedido: "nada", resumo: `Perguntou por ${oque}, sem oferta agora: fica para você responder.` };
     abrir(null);
-    const aviso = linkDoAviso(lerZernio().whatsapp, pedido.produto, pedido.precoMax);
+    const aviso = linkDoAviso(numeroDoAviso(), pedido.produto, pedido.precoMax);
     r.mensagens.push(
       aviso
         ? { message: `Ainda não tenho oferta de ${oque}. Quer que eu avise no WhatsApp quando aparecer? Toque no botão e envie a mensagem que já vai escrita.`, buttons: [botaoUrl("Me avise", aviso)] }

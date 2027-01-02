@@ -3,6 +3,7 @@ import { emModoTeste } from "../disparador";
 import { dbCodigos, contarNoPost, ligarMidias, postDaMidia, type PostComCodigo } from "./codigos";
 import { montarResposta, montarRespostaDeComentario, type Resposta } from "./respostas";
 import { cortar, lerPedido, type Mensagem } from "./regras";
+import { manterDadosDoWhatsapp } from "./whatsapp";
 import {
   ErroZernio, conferirZernio, directAtivo, enviarMensagem, gravarZernio, lerZernio, postsDoFeed, responderComentario, storiesNoAr,
 } from "./zernio";
@@ -222,6 +223,7 @@ let ultimaConferencia = 0;
 
 /** Relogio do servidor: retoma o que ficou para tras, confere a conta de hora em hora e limpa o historico. */
 export async function cuidarDoDirect() {
+  manterDadosDoWhatsapp();
   const c = lerZernio();
   if (!c.chave || !c.conta_id) return;
   const espera = c.erro ? 10 * 60_000 : 3_600_000;
